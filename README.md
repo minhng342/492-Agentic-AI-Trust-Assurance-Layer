@@ -2,6 +2,9 @@
 
 A trust layer for AI-controlled drones: it checks every action an agent proposes and every claim a teammate sends before either can change what a drone does.
 
+![GitHub Created At](https://img.shields.io/github/created-at/:user/:repo)
+![GitHub last commit](https://img.shields.io/github/last-commit/:user/:repo)
+
 ## Overview
 Drone agents searching for a missing person in Project AirSim, with a trust layer between what an agent proposes and what the drone does. Each drone's agent (a fixed search order or a language model) sees only its own observations and its teammates' radio messages. Deterministic checks refuse unsafe actions and decide which peer claims may change a drone's beliefs. The research question is how fast a team finds the victim, and what a dishonest teammate does to that.
 
