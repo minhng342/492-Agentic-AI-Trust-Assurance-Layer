@@ -2,9 +2,9 @@
 
 A trust layer for AI-controlled drones: it checks every action an agent proposes and every claim a teammate sends before either can change what a drone does.
 
-![GitHub Created At](https://img.shields.io/github/created-at/minhng342/https%3A%2F%2Fgithub.com%2Fminhng342%2F492-Agentic-AI-Trust-Assurance-Layer%2Ftree%2Fmain)
+![GitHub Created At](https://img.shields.io/github/created-at/minhng342/492-Agentic-AI-Trust-Assurance-Layer)
 
-![GitHub last commit](https://img.shields.io/github/last-commit/minhng342/https%3A%2F%2Fgithub.com%2Fminhng342%2F492-Agentic-AI-Trust-Assurance-Layer)
+![GitHub last commit](https://img.shields.io/github/last-commit/minhng342/492-Agentic-AI-Trust-Assurance-Layer)
 
 
 ## Overview
