@@ -158,6 +158,8 @@ async def fly_team_drone(ctx, pads, team_size: int, drone, res: dict, airspace=N
             if r is None:
                 raise RuntimeError("startup not granted: the drone stayed on its pad")
             drone.recovery.startup = r
+        if getattr(ctx.adapter, "stalled", None):   # never take off on a stalled simulator
+            raise RuntimeError(f"simulator stalled before takeoff: {ctx.adapter.stalled}")
         await takeoff(ctx.adapter, vid, ctx.recorder, timeout_s=30.0)
         took_off = True
         res["planner"] = pr = await drone.planner.run()

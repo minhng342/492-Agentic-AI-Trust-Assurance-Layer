@@ -62,3 +62,127 @@ def test_a_drone_never_seen_on_its_pad_ends_the_run(tmp_path, monkeypatch):
     assert code == 1 and not summary["all_passed"]
     reasons = " ".join(r for run in summary["runs"] for r in run["fail_reasons"])
     assert "no fresh ground sample" in reasons, reasons
+
+
+# ------------------------------------------------------------ the startup queue itself
+from unittest.mock import Mock  # noqa: E402
+
+import pytest  # noqa: E402
+
+from atal.core.mission import load_mission  # noqa: E402
+from atal.runtime.airspace import GROUND_WAIT_S, StartupAborted, TeamAirspace  # noqa: E402
+from atal.runtime.rates import Timing  # noqa: E402
+from atal.simulation.kinematic_sim import KinematicSim  # noqa: E402
+
+PADS = {"Drone1": (0, -3), "Drone2": (0, 0), "Drone3": (0, 3)}
+
+
+def _airspace(speedup=50):
+    mission = load_mission("bundled:missions/sar/mission_dev.yaml")
+    return TeamAirspace.build(mission, list(PADS), Mock(), Timing(speedup), 600)
+
+
+def _stall(sim, why):
+    sim.stalled = why
+    sim.get_snapshot = Mock(side_effect=RuntimeError(why))
+
+
+def test_a_drone_waiting_in_the_startup_queue_stops_when_the_simulator_stalls():
+    async def check():
+        air, stop = _airspace(), asyncio.Event()
+        with KinematicSim(PADS, speedup=50) as sim:
+            survey = air.survey(sim, stop)
+            waiting = asyncio.create_task(air.startup("Drone1"))   # lowest level: last
+            try:
+                assert await asyncio.wait_for(air.startup("Drone3"), timeout=4) is not None
+                assert not waiting.done()
+                _stall(sim, "lost telemetry after the first grant")
+                with pytest.raises(StartupAborted):
+                    await asyncio.wait_for(waiting, timeout=2)
+            finally:
+                stop.set()
+                await asyncio.gather(waiting, survey, return_exceptions=True)
+
+    asyncio.run(check())
+
+
+def test_cached_ground_samples_do_not_start_a_drone_after_a_stall():
+    async def check():
+        air, stop = _airspace(), asyncio.Event()
+        with KinematicSim(PADS, speedup=50) as sim:
+            survey = air.survey(sim, stop)
+            try:
+                async with asyncio.timeout(2):
+                    while not all(air.manager.fresh(v) for v in PADS):
+                        await asyncio.sleep(0.01)
+                _stall(sim, "lost telemetry after the first ground samples")
+                with pytest.raises(StartupAborted):
+                    await asyncio.wait_for(air.startup("Drone3"), timeout=2)
+                assert not any(r.state.value == "active" for r in air.manager.reservations.values())
+            finally:
+                stop.set()
+                await survey
+
+    asyncio.run(check())
+
+
+def test_the_ground_wait_is_measured_in_sim_time():
+    async def check():
+        air, stop = _airspace(speedup=100), asyncio.Event()
+        with KinematicSim(PADS, speedup=100) as sim:
+            real = sim.get_snapshot
+
+            def snapshot(vid):
+                if vid == "Drone1":
+                    raise RuntimeError("no telemetry for this drone")
+                return real(vid)
+            sim.get_snapshot = snapshot
+            first, update = [], air.manager.update
+
+            def record_first(now, samples):
+                first.append(now)
+                return update(now, samples)
+            air.manager.update = record_first
+            survey = air.survey(sim, stop)
+            try:
+                with pytest.raises(StartupAborted, match="sim s"):
+                    await asyncio.wait_for(air.startup("Drone3"), timeout=10)
+                assert GROUND_WAIT_S <= air.manager.now - first[0] < GROUND_WAIT_S + 5
+            finally:
+                stop.set()
+                await survey
+
+    asyncio.run(check())
+
+
+def test_no_drone_takes_off_after_a_stall_and_every_drone_task_ends(tmp_path, monkeypatch):
+    from atal.runtime import landing
+    original, attempts = TeamAirspace.survey, []
+
+    def survey(air, adapter, stop):
+        update = air.manager.update
+
+        def stall_once_all_grounded(now, samples):
+            out = update(now, samples)
+            if len(samples) == 3 and all(s.grounded for s in samples.values()):
+                _stall(adapter, "stall after the first full ground sample")
+            return out
+        monkeypatch.setattr(air.manager, "update", stall_once_all_grounded)
+        return original(air, adapter, stop)
+
+    async def no_takeoff(adapter, vid, recorder, timeout_s):
+        attempts.append(vid)
+        raise RuntimeError("takeoff intercepted by the test")
+
+    monkeypatch.setattr(TeamAirspace, "survey", survey)
+    monkeypatch.setattr(landing, "takeoff", no_takeoff)
+
+    async def go():
+        args = run_team.parse_args(["--offline", "--runs", "1", "--out", str(tmp_path)])
+        assert await asyncio.wait_for(run_team.main(args), timeout=10) == 1
+        left = [t.get_coro().__qualname__ for t in asyncio.all_tasks()
+                if t is not asyncio.current_task() and not t.cancelling()]
+        assert not left, left                    # no drone is left waiting to start
+
+    asyncio.run(go())
+    assert not attempts

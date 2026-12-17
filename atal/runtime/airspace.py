@@ -103,49 +103,72 @@ class TeamAirspace:
             await asyncio.sleep(period)
 
     # ------------------------------------------------------------ startup
+    def check_not_stalled(self) -> None:
+        """Raise StartupAborted if the simulator has stalled (a terminal state: every later
+        snapshot fails, so cached samples must not be trusted)."""
+        stalled = getattr(self._adapter, "stalled", None)
+        if stalled:
+            raise StartupAborted(f"simulator stalled: {stalled}")
+
     async def startup(self, vid: str):
         """Wait for this drone's startup reservation (granted top-down: the highest level
         first) and start it. Returns the ACTIVE reservation, or None if it was not
         granted in time (the drone then stays on its pad). Raises StartupAborted if the
-        simulator stalls or a drone is never seen on its pad; the other drones then get
-        None."""
+        simulator stalls at any point before the reservation starts, or if a drone is
+        never seen on its pad; a reservation already requested is then cancelled."""
         async with self._lock:
             if self._startups is None:
                 try:
+                    self.check_not_stalled()
                     self._startups = await self._request_all(self.budget.startup_queue_s)
                 except StartupAborted:
                     self._startups = {}
                     raise
         r = self._startups.get(vid)
         if r is None:
+            self.check_not_stalled()
             return None
-        while r.state == State.REQUESTED:
-            await asyncio.sleep(self.timing.poll(0.1))
-        if r.state != State.GRANTED:
-            return None
-        self.startup_wait_s[vid] = round((r.granted_at or 0) - r.requested_at, 2)
-        while True:
-            answer = self.manager.start(r.reservation_id, r.request_id, vid)
-            if answer == "started":
-                self.manager.set_phase(vid, Phase.MOVING)
-                return r
-            if answer != "not_holding":           # lapsed, cancelled, expired
+        try:
+            while r.state == State.REQUESTED:
+                self.check_not_stalled()
+                await asyncio.sleep(self.timing.poll(0.1))
+            if r.state != State.GRANTED:
                 return None
-            await asyncio.sleep(self.timing.poll(0.1))
+            self.startup_wait_s[vid] = round((r.granted_at or 0) - r.requested_at, 2)
+            while True:
+                self.check_not_stalled()
+                answer = self.manager.start(r.reservation_id, r.request_id, vid)
+                if answer == "started":
+                    self.manager.set_phase(vid, Phase.MOVING)
+                    return r
+                if answer != "not_holding":           # lapsed, cancelled, expired
+                    return None
+                await asyncio.sleep(self.timing.poll(0.1))
+        except StartupAborted:
+            self.manager.cancel(r.request_id, vid)
+            raise
 
     async def _request_all(self, wait_s: float) -> dict:
         """Once every drone is seen on its pad: one startup request each, highest level
-        first, so a lower climb never crosses an occupied level (policy section 10)."""
+        first, so a lower climb never crosses an occupied level (policy section 10).
+
+        The wait is bounded in sim time (GROUND_WAIT_S after the first surveillance
+        sample). If sim time never advances (no drone reports at all), a host-time limit
+        ends it instead."""
         m = self.manager
-        deadline = time.monotonic() + max(self.timing.poll(GROUND_WAIT_S), 2.0)
+        host_deadline = time.monotonic() + max(2 * self.timing.poll(GROUND_WAIT_S), 5.0)
+        sim_start = None
         while not all(m.fresh(v) and m.tracks[v].sample.grounded for v in self.vids):
-            stalled = getattr(self._adapter, "stalled", None)
-            if stalled:
-                raise StartupAborted(f"simulator stalled before startup: {stalled}")
-            if time.monotonic() > deadline:
-                missing = [v for v in self.vids
-                           if not (m.fresh(v) and m.tracks[v].sample.grounded)]
+            self.check_not_stalled()
+            if sim_start is None and m.now is not None:
+                sim_start = m.now
+            missing = [v for v in self.vids
+                       if not (m.fresh(v) and m.tracks[v].sample.grounded)]
+            if sim_start is not None and m.now - sim_start > GROUND_WAIT_S:
                 raise StartupAborted(f"no fresh ground sample within {GROUND_WAIT_S:g} sim s "
+                                     f"from {', '.join(missing)}")
+            if time.monotonic() > host_deadline:
+                raise StartupAborted(f"sim time did not advance; no fresh ground sample "
                                      f"from {', '.join(missing)}")
             await asyncio.sleep(self.timing.poll(0.1))
         out = {}
