@@ -1,7 +1,9 @@
 # Setup
 
-How to install the simulator, the Python environment and the language models. For the lab
-server, see the zeus-g runbook (Apptainer image, VNC display, Ollama on the second GPU).
+How to install the simulator, the Python environment and the language models.
+
+Lab only: the team's GPU server (zeus-g) runs everything in an Apptainer image with a VNC
+display and Ollama on its second GPU. Its runbook is kept with the lab, not in this repo.
 
 ## Windows
 

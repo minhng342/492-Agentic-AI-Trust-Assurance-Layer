@@ -4,7 +4,7 @@ Every run command, what it needs and what it checks. [setup.md](setup.md) covers
 installation.
 
 
-The commands below are written for the repo root; the `atal` command works from anywhere. On zeus-g prefix them with `pas` (runs them in the lab image).
+The commands below are written for the repo root; the `atal` command works from anywhere. Lab only: on the zeus-g server, prefix them with `pas`, which runs them in the lab image.
 
 ## Installed use
 

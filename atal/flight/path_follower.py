@@ -59,7 +59,7 @@ class FollowMode(str, Enum):
 
 
 # The live altitude-hold candidate, switched on by --corner-slowdown. EXPERIMENTAL.
-# Purpose: live (zeus-g 2026-11-12) Simple Flight climbed up to ~2 m, once 3.1 m, at lane
+# Purpose: live (lab GPU server, 2026-11-12) Simple Flight climbed up to ~2 m, once 3.1 m, at lane
 # corners and new-path starts while the follower commanded descent; the climbs lined up with
 # the horizontal command swinging at speed. This shapes only the horizontal command in
 # CRUISE: slow before a corner, and change the command gradually, starting a new path from
@@ -104,7 +104,7 @@ class FollowerConfig:
     # The horizontal velocity command changes by at most this much per second of SIM time
     # (starting from the measured velocity). Live, Simple Flight climbs up to ~2 m against
     # a full descent command when the horizontal command swings at a corner or a new path
-    # (zeus-g 2026-11-12). Off by default; --corner-slowdown turns both on with the values in
+    # (lab GPU server, 2026-11-12). Off by default; --corner-slowdown turns both on with the values in
     # CORNER_SLOWDOWN (still being checked live). CRUISE only: braking for a hold or a stop is never slowed, so the
     # stopping distances behind the transition manager's stop-line are unchanged. None = off.
     max_cmd_accel_mps2: float | None = None
