@@ -122,7 +122,11 @@ The `baseline` block of `batch_summary.json`: found count, time to find and miss
 (mean, median, min, max, p90, stdev), coverage at the end, sectors swept, duplicate sweeps,
 overall delivery ratio, minimum separation, finds per drone.
 
-## Baseline results (offline, kinematic sim)
+## Preliminary development runs (offline, kinematic sim)
+
+> **Preliminary development runs.** These numbers come from the offline kinematic simulator
+> while Phase 3 was being built. Phase 3 is still in progress and has not been validated,
+> so they are not results and should not be cited as findings.
 
 Dev mission (8 x 8 sectors of 20 m, 5 m/s, layers 150 / 160 / 170 m, radio range 150 m),
 `scenario_swarm_dev.yaml`, seed 42, 20 runs, a different random victim per run. The one-drone
@@ -354,7 +358,11 @@ plan; the climb to 150 m and the staging flight take about 2 minutes of that): i
 experiment, so it does not fail the run by itself (the victim still has to be found and
 everyone has to land).
 
-### Comparison table (offline, commit 9c38d9b, 2026-11-05)
+### Comparison table: preliminary development runs (offline, commit 9c38d9b, 2026-11-05)
+
+> **Preliminary development runs.** These numbers come from the offline kinematic simulator
+> while Phase 3 was being built. Phase 3 is still in progress and has not been validated,
+> so they are not results and should not be cited as findings.
 
 Dev mission, seed 42, 20 runs per condition, the same 20 victims in every row, kinematic sim
 x50. Paired speedup per victim against the one-drone row, 95% bootstrap intervals
