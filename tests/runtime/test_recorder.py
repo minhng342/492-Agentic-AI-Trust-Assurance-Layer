@@ -120,7 +120,7 @@ def test_real_executor_events_reach_the_file(tmp_path):
     so corrections were missing from the run log. Uses the real executor + recorder."""
     import asyncio
 
-    from atal.flight.executor import ExecutorConfig, ProjectAirSimExecutor
+    from atal.flight.executor import ProjectAirSimExecutor
     from tests.flight.test_executor import FAST, FakeAdapter, FakeDrone, FakeWorld, move
     world = FakeWorld()
     drone = FakeDrone(world)

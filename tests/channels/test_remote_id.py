@@ -2,7 +2,6 @@
 sender (malicious drone) and link (in-transit) hooks, and the agent's traffic view."""
 import asyncio
 import json
-import math
 
 import pytest
 
