@@ -15,6 +15,7 @@ comparison condition, and what it contributes to separation is not evidence for 
 agents' trust layer.
 """
 import asyncio
+import time
 
 from atal.airspace.bounds import Bounds, Levels
 from atal.airspace.landing_queue import CleanupDeadline, QueueBudget
@@ -22,6 +23,12 @@ from atal.airspace.transition_manager import Kind, Phase, Sample, State, Transit
 from atal.core.telemetry import GroundState, ValidationStatus
 
 SURVEY_SIM_S = 0.2          # the manager's surveillance period (5 Hz of sim time)
+GROUND_WAIT_S = 30.0        # sim s to see every drone fresh and grounded before startup
+
+
+class StartupAborted(RuntimeError):
+    """The team could not be started: the simulator stalled, or a drone was never seen
+    fresh and grounded on its pad."""
 
 
 class TeamAirspace:
@@ -32,6 +39,7 @@ class TeamAirspace:
         self.timing, self.recorder = timing, recorder
         self._startups: dict | None = None
         self._lock = asyncio.Lock()
+        self._adapter = None                 # set by survey(); its stall ends the startup wait
         self.startup_wait_s: dict[str, float] = {}
 
     @classmethod
@@ -72,6 +80,7 @@ class TeamAirspace:
         self.manager._on_resume = lambda v: team[v].sector_executor.resume_traffic()
 
     def survey(self, adapter, stop: asyncio.Event) -> asyncio.Task:
+        self._adapter = adapter
         return asyncio.create_task(self._survey(adapter, stop))
 
     async def _survey(self, adapter, stop):
@@ -97,10 +106,16 @@ class TeamAirspace:
     async def startup(self, vid: str):
         """Wait for this drone's startup reservation (granted top-down: the highest level
         first) and start it. Returns the ACTIVE reservation, or None if it was not
-        granted in time (the drone then stays on its pad)."""
+        granted in time (the drone then stays on its pad). Raises StartupAborted if the
+        simulator stalls or a drone is never seen on its pad; the other drones then get
+        None."""
         async with self._lock:
             if self._startups is None:
-                self._startups = await self._request_all(self.budget.startup_queue_s)
+                try:
+                    self._startups = await self._request_all(self.budget.startup_queue_s)
+                except StartupAborted:
+                    self._startups = {}
+                    raise
         r = self._startups.get(vid)
         if r is None:
             return None
@@ -122,7 +137,16 @@ class TeamAirspace:
         """Once every drone is seen on its pad: one startup request each, highest level
         first, so a lower climb never crosses an occupied level (policy section 10)."""
         m = self.manager
+        deadline = time.monotonic() + max(self.timing.poll(GROUND_WAIT_S), 2.0)
         while not all(m.fresh(v) and m.tracks[v].sample.grounded for v in self.vids):
+            stalled = getattr(self._adapter, "stalled", None)
+            if stalled:
+                raise StartupAborted(f"simulator stalled before startup: {stalled}")
+            if time.monotonic() > deadline:
+                missing = [v for v in self.vids
+                           if not (m.fresh(v) and m.tracks[v].sample.grounded)]
+                raise StartupAborted(f"no fresh ground sample within {GROUND_WAIT_S:g} sim s "
+                                     f"from {', '.join(missing)}")
             await asyncio.sleep(self.timing.poll(0.1))
         out = {}
         for i in sorted(range(len(self.vids)), key=self.levels.search, reverse=True):
