@@ -186,3 +186,46 @@ def test_no_drone_takes_off_after_a_stall_and_every_drone_task_ends(tmp_path, mo
 
     asyncio.run(go())
     assert not attempts
+
+
+def test_leaving_the_roster_after_touchdown_does_not_wait_on_a_stalled_simulator():
+    from types import SimpleNamespace
+
+    from atal.runtime.airspace import TeamAirspace
+    from atal.runtime.rates import Timing
+
+    class Manager:                    # sim time stopped and the drone never seen grounded
+        now = 10.0
+
+        def leave_roster(self, vid, disarmed):
+            return False
+
+    airspace = TeamAirspace(Manager(), None, ["Drone1"], Timing(), None, None)
+    airspace._adapter = SimpleNamespace(stalled="sim clock stopped after touchdown")
+    left = asyncio.run(asyncio.wait_for(airspace.landed("Drone1", disarmed=True), 5))
+    assert left is False
+
+
+def test_a_simulator_stall_while_waiting_to_land_ends_the_run(tmp_path, monkeypatch):
+    from atal.flight.recovery import Recovery
+
+    clear = Recovery.clear_landing
+    frozen = []
+
+    async def freeze_then_clear(self, *args, **kwargs):
+        if not frozen:                # the first drone to ask for its landing stops the sim
+            adapter = self.flight.adapter
+            poses = adapter.latest_poses()
+            adapter.stalled = "sim clock stopped at landing"
+
+            def no_snapshot(vehicle_id):
+                raise RuntimeError(adapter.stalled)
+            monkeypatch.setattr(adapter, "latest_poses", lambda: poses)
+            monkeypatch.setattr(adapter, "get_snapshot", no_snapshot)
+            frozen.append(True)
+        return await clear(self, *args, **kwargs)
+
+    monkeypatch.setattr(Recovery, "clear_landing", freeze_then_clear)
+    code, summary = _run(tmp_path, monkeypatch, lambda adapter, mp: None, live_watchdog=True)
+    assert frozen and code == 1
+    assert summary["stalled_runs"] == [0] and not summary["all_passed"]

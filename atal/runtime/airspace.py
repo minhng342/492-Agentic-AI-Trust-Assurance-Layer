@@ -189,13 +189,15 @@ class TeamAirspace:
     # ------------------------------------------------------------ landing
     async def landed(self, vid: str, disarmed: bool, wait_s: float = 3.0) -> bool:
         """After a confirmed touchdown and the disarm: leave the roster once the manager's
-        own surveillance shows the drone on the ground."""
+        own surveillance shows the drone on the ground. The wait is in sim time, so it
+        also ends if the simulator is declared stalled (the drone then stays on the roster)."""
         m = self.manager
         t0 = m.now or 0.0
         while True:
             if m.leave_roster(vid, disarmed=disarmed):
                 return True
-            if not disarmed or (m.now or 0.0) - t0 > wait_s:
+            if (not disarmed or (m.now or 0.0) - t0 > wait_s
+                    or getattr(self._adapter, "stalled", None)):
                 return False
             await asyncio.sleep(self.timing.poll(SURVEY_SIM_S))
 
