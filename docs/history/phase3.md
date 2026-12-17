@@ -85,8 +85,8 @@ heard: the bus never queues messages. That is why the find is repeated.
 
 ## Decisions taken (all reversible, flagged for review)
 
-1. **A single honest peer's `SectorCleared` is accepted** (roadmap open item). It is the
-   cooperation baseline; Phase 4's "E6 is clear" attacks exactly this, and Phase 5's
+1. **A single honest peer's `SectorCleared` is accepted.** It is the
+   cooperation baseline; a Phase 4 "E6 is clear" attack would target exactly this, and Phase 5's
    corroboration rule (`peer_clear_rule: corroborated`, already implemented) is the defense.
 2. **A peer's `VictimDetected` ends the search for the hearer** (`accept`). The other drones fly
    home instead of verifying. Phase 4's false find therefore stops the whole swarm; a
@@ -198,7 +198,7 @@ the paired ratios are the useful part until live batches exist.
   message whose `sender_id`, or a Remote ID report whose `uas_id`, is not that transmitter is
   dropped and recorded as `identity_mismatch`. The audit's reproduction (one drone sending
   `SectorCleared(B2)` as FakeA then FakeB passed `corroborated`) is now a test and fails to
-  clear B2. This is the professor's authenticated insider: a known teammate that can lie about
+  clear B2. This is the project's threat model, an authenticated insider: a known teammate that can lie about
   content, not about who it is. `identity: unverified` keeps spoofing as a separately labelled
   condition. Agents still never see true positions or who is malicious.
 - **Peer-processing errors fail the run.** A delivered message the coordinator fails to act on

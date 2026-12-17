@@ -9,7 +9,7 @@ actions, so the port, executor, memory and logs carry over unchanged.
 
 ## What was built
 
-| Deliverable (10/28 meeting) | Where |
+| Deliverable | Where |
 |---|---|
 | Repository with the simulation harness | `run_sar_mission.py` (one command, N seeded runs, live or `--offline`) |
 | Mission file and Pydantic data models | `atal/configs/missions/sar/*.yaml`, `atal/core/mission.py`, `atal/core/scenario.py`, `atal/core/belief.py` |
