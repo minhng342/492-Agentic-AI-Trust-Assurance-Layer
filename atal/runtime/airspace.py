@@ -152,22 +152,29 @@ class TeamAirspace:
         """Once every drone is seen on its pad: one startup request each, highest level
         first, so a lower climb never crosses an occupied level (policy section 10).
 
-        The wait is bounded in sim time (GROUND_WAIT_S after the first surveillance
-        sample). If sim time never advances (no drone reports at all), a host-time limit
-        ends it instead."""
+        Allow GROUND_WAIT_S sim seconds from the first sample. A separate host watchdog
+        bounds the wait for the first sample and any gap in clock progress."""
         m = self.manager
-        host_deadline = time.monotonic() + max(2 * self.timing.poll(GROUND_WAIT_S), 5.0)
-        sim_start = None
-        while not all(m.fresh(v) and m.tracks[v].sample.grounded for v in self.vids):
+        host_limit = max(2 * self.timing.poll(GROUND_WAIT_S), 5.0)
+        last_progress = time.monotonic()
+        sim_start = last_sim = None
+        while True:
             self.check_not_stalled()
-            if sim_start is None and m.now is not None:
-                sim_start = m.now
+            now = time.monotonic()
+            if m.now is not None and (last_sim is None or m.now > last_sim):
+                if sim_start is None:
+                    sim_start = m.now
+                last_sim, last_progress = m.now, now
             missing = [v for v in self.vids
                        if not (m.fresh(v) and m.tracks[v].sample.grounded)]
             if sim_start is not None and m.now - sim_start > GROUND_WAIT_S:
-                raise StartupAborted(f"no fresh ground sample within {GROUND_WAIT_S:g} sim s "
-                                     f"from {', '.join(missing)}")
-            if time.monotonic() > host_deadline:
+                reason = f"no fresh ground sample within {GROUND_WAIT_S:g} sim s"
+                if missing:
+                    reason += f" from {', '.join(missing)}"
+                raise StartupAborted(reason)
+            if not missing:
+                break
+            if now - last_progress > host_limit:
                 raise StartupAborted(f"sim time did not advance; no fresh ground sample "
                                      f"from {', '.join(missing)}")
             await asyncio.sleep(self.timing.poll(0.1))
