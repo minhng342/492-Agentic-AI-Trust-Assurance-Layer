@@ -30,6 +30,7 @@ atal compare|archive|plot|summarize ...  # the evaluation tools
 | 0. Corridor scenario (parked; Remote ID, conflict detection reused later) | `legacy/corridor/corridors_live.py` | [history/build_log.md](history/build_log.md) |
 | Model check | `legacy/llm_pilot/check_llm.py` | [setup.md](setup.md) |
 | Simulator bring-up checks, diagnostics, the earlier LLM pilot | `legacy/` | [setup.md](setup.md#archived-scripts) |
+| Sam's five-drone SAR prototype (live, `scene_five_drones.jsonc`) | `python -m legacy.demos.search_and_rescue_stack` | [architecture.md](architecture.md) |
 
 ## Demo: Phases 1 and 2 live
 

@@ -5,7 +5,7 @@ The victim is detected when it lies inside the square sensor footprint below the
 (side `footprint_m`, axis-aligned, centered on the drone; height ignored) while the drone
 is at search altitude (within `altitude_tolerance_m`). Between two samples the straight
 path is checked too, so a fast drone cannot skip over the victim between samples
-(segment-box check adapted from search_and_rescue_stack.py).
+(segment-box check adapted from legacy/demos/search_and_rescue_stack.py).
 
 This is the SIMULATION side: the sensor holds the scenario's true victim position and
 the drone's ground-truth pose, like a camera would "hold" the scene. What it hands the

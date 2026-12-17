@@ -25,7 +25,7 @@ atal = ["configs/missions/*/*.yaml", "configs/sim_config/*.jsonc"]
 
 [tool.ruff]
 line-length = 100
-extend-exclude = ["search_and_rescue_stack.py"]
+extend-exclude = ["legacy/demos/search_and_rescue_stack.py"]
 
 [tool.ruff.lint.isort]
 known-first-party = ["atal", "legacy", "tests"]
