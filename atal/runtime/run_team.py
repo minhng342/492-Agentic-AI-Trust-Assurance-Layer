@@ -51,7 +51,7 @@ from atal.agents.search_loop import planner_name
 from atal.channels.radio import RemoteIdBus
 from atal.core.contracts import BypassGate, NoTrustAssessor
 from atal.core.mission import PlanFileError, load_mission
-from atal.core.paths import ConfigNotFound, runs_dir
+from atal.core.paths import ConfigNotFound, new_batch_dir, runs_dir
 from atal.core.scenario import load_scenario
 from atal.evaluation.compare import load_batch, paired_comparison
 from atal.evaluation.evidence import write_manifest
@@ -119,8 +119,7 @@ async def main(args) -> int:
             return 2
     batch = (f"{datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ')}-{mission.mission_id}"
              f"-{len(scenario.drones)}drones")
-    out_dir = Path(args.out) / batch
-    out_dir.mkdir(parents=True, exist_ok=True)
+    out_dir = new_batch_dir(args.out, batch)
     s = mission.swarm
     print(f"mission {mission.mission_id}: {len(scenario.drones)} drones "
           f"({', '.join(d.vehicle for d in scenario.drones)}), radio range "

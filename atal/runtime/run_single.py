@@ -59,7 +59,7 @@ from pathlib import Path
 from atal.agents.search_loop import planner_name
 from atal.core.contracts import BypassGate, NoTrustAssessor
 from atal.core.mission import PlanFileError, load_mission
-from atal.core.paths import ConfigNotFound, runs_dir
+from atal.core.paths import ConfigNotFound, new_batch_dir, runs_dir
 from atal.core.scenario import load_scenario
 from atal.evaluation.evidence import write_manifest
 from atal.evaluation.plot_tracks import plot_run
@@ -106,8 +106,7 @@ async def main(args) -> int:
             print(f"no model available, nothing flown: {err}")
             return 2
     batch = f"{datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ')}-{mission.mission_id}"
-    out_dir = Path(args.out) / batch
-    out_dir.mkdir(parents=True, exist_ok=True)
+    out_dir = new_batch_dir(args.out, batch)
     d = mission.derived()
     print(f"mission {mission.mission_id}: {d['sector_count']} sectors of {d['sector_size_m'][0]:g} x "
           f"{d['sector_size_m'][1]:g} m, lanes {d['lane_spacing_m']:g} m apart, "

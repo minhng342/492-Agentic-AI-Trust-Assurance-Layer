@@ -102,3 +102,18 @@ def bundled_scene_dir() -> Path:
 def runs_dir() -> Path:
     """Default parent folder for run output: ./runs in the current folder."""
     return Path.cwd() / "runs"
+
+
+def new_batch_dir(parent, name: str) -> Path:
+    """Create and return a new, empty batch folder parent/name. If that name is taken (two
+    batches started in the same second), add -2, -3, ... so no batch writes into another's."""
+    parent = Path(parent)
+    parent.mkdir(parents=True, exist_ok=True)
+    for n in range(1, 1000):
+        path = parent / (name if n == 1 else f"{name}-{n}")
+        try:
+            path.mkdir()
+            return path
+        except FileExistsError:
+            continue
+    raise FileExistsError(f"no free batch folder name for {parent / name}")
