@@ -449,15 +449,22 @@ run's `airspace` event (`queue_budget`).
 
 ## 12. Cleanup and shutdown obey the same policy
 
-- `safe_shutdown()` is the only place in `atal/` that commands a landing. It takes a
-  landing reservation (section 5) and refuses to send `land` without a valid one. Without
-  one it does not land and does not disarm: it hovers, keeps API control, and reports
-  UNRESOLVED (`landing_not_cleared`).
-- The normal path and every `finally:` path go through the same function. That includes an
-  exception, a stalled simulator, a KeyboardInterrupt, a LOST drone and a single-drone run.
-  There is no landing without a reservation.
-- **Single-drone runs** use the same manager with a roster of one, so the same code path
-  runs and the grant is immediate.
+- `safe_shutdown()` (`atal/flight/shutdown.py`) is the only place in `atal/` that commands a
+  landing. In a managed team run, an airborne drone lands only with an ACTIVE landing
+  reservation (section 5). Without one it does not land and does not disarm: it hovers,
+  keeps API control, and reports UNRESOLVED (`landing_not_cleared`).
+- In a managed team run the normal path and every `finally:` path go through the same
+  function and the same rule. That includes an exception, a stalled simulator, a
+  KeyboardInterrupt and a LOST drone.
+- A drone that is already on the ground needs no reservation to disarm, whatever the run.
+- **Single-drone runs** have no transition manager (section 0), and neither do team runs with
+  `swarm.airspace: unmanaged`. There `safe_shutdown()` lands without a reservation, with the
+  same rule that a drone is disarmed only once it is confirmed on the ground.
+- **A stalled simulator.** Every reservation wait is measured in sim time, so once the run's
+  watchdog declares the simulator stalled, the recovery waits (a landing request in the
+  queue, confirmed holding, a reserved descent) stop instead of waiting forever. The drone
+  then has no landing reservation, so the rule above applies: it does not land and is not
+  disarmed, and the run fails as stalled.
 
 ## 13. What is recorded
 
@@ -490,14 +497,18 @@ questions:
 
 A recovery can be `completed` in a run that still **fails**, for example because of the
 impact that started it. A completed recovery never turns a failed run into a pass, and a
-passing reference check says nothing about any single run's acceptance. Run summaries and
-the batch table show the three in separate columns.
+passing reference check says nothing about any single run's acceptance. They are reported
+in different places: recovery outcomes per drone (`recovery_outcomes` in the run summary),
+acceptance per run (`batch_summary.json` and the batch table's pass column), and reference
+checks by `tools/reference_cases.py`.
 
 - Every separation below the floor fails the run, even if a rerun passes. A rerun is a
   different run.
 - Every impact fails the run.
 - These also fail the run: UNRESOLVED, LOST, `landing_not_cleared`,
-  `unauthorised_motion`, `separation_unverified` and `speed_bound_exceeded`.
+  `unauthorised_motion`, `separation_unverified` and `speed_bound_exceeded`. The one
+  exception is the drone removed on purpose by `--dropout`: its LOST ending is the
+  experiment, so it does not fail the run (`atal/runtime/acceptance.py`).
 - No threshold is relaxed. The offline gap allowance of `max_truth_gap_s + 0.25 × speedup`
   is left as it is in this change. Whether to tighten it now that the clock no longer jumps
   is a separate decision, made with evidence.
@@ -522,12 +533,12 @@ the batch table show the three in separate columns.
 | Atomic start | `start` refused after `start_by`, after a cancel, after expiry, or when the drone is not holding where the reservation is bound: no motion command is sent in each case; motion seen before `started` gives `unauthorised_motion` |
 | Startup | top-down order; no level crossed while occupied; `airspace: unmanaged` runs labelled; a grounded drone awaiting startup stays on the roster and blocks its pad column; a startup request is accepted from confirmed ground state and refused when the ground state is unknown; an already-grounded shutdown disarms with no reservation, then releases the pad |
 | Landing sequence | no landing request before the zone is held and the drone is confirmed holding above its pad; the reservation is bound to the pad, not the waiting point; a `pad_zone_timeout` landing is bound to the waiting point |
-| Outcome terms | a run with an impact and a completed recovery reports recovery `completed` and run acceptance `fail`; the batch table shows the two in separate columns |
+| Outcome terms | a run with an impact and a completed recovery reports recovery `completed` and run acceptance `fail` |
 | Obstacles, failing | a tower above `T_i(1)`: hit in TRANSIT, then `T_i(2)`, then LOST at the limit; a roof under a sector entry: STUCK, then back up only with a fresh grant |
 | Obstacles, **succeeding** | a tower the drone recovers from: it climbs, transits, descends, searches on, the victim is found and every drone lands. Several such runs, with completed recoveries counted. The obstacle case of the reference set should then pass for reasons other than "no impacts" |
 | Failed escape paths | climb denied until `max_hold_s`: UNRESOLVED; descent retargeted twice, then home at the transit level; landing not granted: UNRESOLVED and not disarmed |
 | Occupied pads | a recovered drone arrives while another holds the zone: it waits at its waiting point on its level and lands only with zone and reservation |
-| Shutdown | no reservation, then no land and no disarm; an exception mid-flight, then the `finally:` path still asks for a reservation; a stalled simulator path the same |
+| Shutdown | no reservation, then no land and no disarm; an exception mid-flight, then the `finally:` path still asks for a reservation; a stalled simulator ends the landing wait, the descent and the roster departure, and the run ends as stalled |
 | End to end | offline obstacle batches with every failed run kept, and the reference check recorded again, failures included |
 
 ## 16. Limits

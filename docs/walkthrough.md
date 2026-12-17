@@ -203,7 +203,8 @@ Every executor returns a `CommandResult` with a `reason_code`. The action port r
 and translates it into the limited `ActionFeedback` the planner sees
 (`_EXECUTOR_FEEDBACK` in `atal/channels/action_port.py`).
 
-**Altitude changes in a team run** never go straight to the simulator. Startups, landings
+**Altitude changes in a team run** with managed airspace (`swarm.airspace: managed`, the
+default) never go straight to the simulator. Startups, landings
 and the climbs and descents of an obstacle recovery are reservations with the transition
 manager (`atal/airspace/transition_manager.py`), requested by the drone's recovery component
 (`Recovery.recover()`, `Recovery.clear_landing()` in `atal/flight/recovery.py`). The manager
@@ -252,7 +253,8 @@ coordinator, so a drone above the obstacle skips the sector too; this is an open
   `shut_down()`, which calls `safe_shutdown()` (`atal/flight/shutdown.py`):
   hover, land, and disarm only once the drone is confirmed on the ground. If landing cannot
   be confirmed, it does not disarm and reports the drone as unresolved.
-- **Landing in a team run.** A drone lands only under an active landing reservation
+- **Landing in a team run with managed airspace** (`swarm.airspace: managed`, the default).
+  A drone lands only under an active landing reservation
   (`Recovery.clear_landing()`, called from `fly_team_drone()`). Without one it keeps hovering,
   is not disarmed, and the run records `landing_not_cleared` and fails.
 - **The pads in a team run.** Before any descent, `clear_pads()` (`atal/runtime/landing.py`)

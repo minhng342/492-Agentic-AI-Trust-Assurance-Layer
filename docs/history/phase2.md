@@ -159,7 +159,7 @@ check the pipeline (guard, retries, fallback, logs), not search quality. With no
 serpentine order is already a good coverage path; an LLM can only beat it with information
 the fixed order does not use, such as the prior (`prior.enabled` in the mission file).
 
-## Live checklist (zeus-g)
+## Live checklist (zeus-g, as planned during Phase 2)
 
 1. Ollama running (runbook), `LLM_MODEL=ollama:qwen3.5:9b` in `.env`.
 2. `--runs 1 --thinking off` on `mission_dev.yaml` and watch the decisions print.
@@ -167,9 +167,10 @@ the fixed order does not use, such as the prior (`prior.enabled` in the mission 
 4. For the research question, run the same seeds with `--planner fixed` and `--planner llm`
    and compare `time_to_find_s` in the two `batch_summary.json` files.
 
-## Not in Phase 2 yet
+## Left out of Phase 2 (as planned at the time)
 
-- `VerifySector` and `ReportVictim` from the deck's action list: with one drone, detection is
+- `VerifySector` and `ReportVictim` from the action list in the original project
+  presentation: with one drone, detection is
   the drone's own sensor and stops the search by itself, so there is nothing to verify or
   report to. They come with peers in Phase 3.
 - Human approval of consequential actions (Phase 5, with a scripted operator in experiments).

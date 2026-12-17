@@ -16,7 +16,7 @@ source .venv/bin/activate
 python -m pip install -e .
 ```
 
-On Windows (PowerShell):
+On Windows (PowerShell), clone the repository and enter it the same way, then:
 
 ```powershell
 py -3.12 -m venv .venv

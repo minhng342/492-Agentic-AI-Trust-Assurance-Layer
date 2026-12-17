@@ -2,7 +2,8 @@
 
 The README's status table up to Phase 3 (2026-11-12), kept here as the record of what was
 built in which pass. File names are today's; the passes before the restructuring used the
-names listed in [../refactor/moved.md](../refactor/moved.md).
+names listed in [../refactor/moved.md](../refactor/moved.md). "The deck" is the team's
+original project presentation, which defined the full 800 m mission.
 
 ## Passes
 

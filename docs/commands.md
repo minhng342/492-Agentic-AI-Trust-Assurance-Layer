@@ -19,8 +19,10 @@ Line breaks with `\` are Bash syntax. In PowerShell, put the command on one line
   needs its robot files next to it.
 
 The scenario sets how many runs a batch has: 10 for the one-drone scenarios and 20 for the
-team scenarios. Add `--runs 1` for a quick check. Each run uses a different seed, so the
-victim location can change between runs.
+team scenarios. Add `--runs 1` for a quick check. Each run uses a different seed. The dev
+scenarios (`scenario_dev.yaml`, `scenario_swarm_dev.yaml`) set `randomize_victim`, so the
+victim moves from run to run. The full scenarios (`scenario.yaml`, `scenario_swarm.yaml`) keep
+the victim fixed in F5.
 
 ## Phase 1: fixed search
 
@@ -140,9 +142,10 @@ atal archive runs/sar/BATCH --reference runs/sar/REFERENCE
 `summarize` follows each submitted action from its observation to the gate, the result and
 the feedback the planner got. A model choice the planner refused never becomes an action, so
 look for retries in the `llm_decision` events of the event log. `plot` redraws the SVG.
-`compare` pairs runs by victim coordinates when available and otherwise uses the seed
-and run index. `archive` packs batches into an evidence folder. Use `--help` with `plot`,
-`compare` or `archive`. The `summarize` command takes a log path directly.
+`compare` pairs runs by victim position, and uses each reference run once. When several
+runs share a position, as in the fixed-victim scenarios, it pairs runs with the same seed and
+run index. A run with no unused match is counted as unpaired. `archive` packs batches into an
+evidence folder, by default `runs/evidence/`. Each command takes `--help`.
 
 ## Development commands
 

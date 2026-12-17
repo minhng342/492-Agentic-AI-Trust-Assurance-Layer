@@ -1,5 +1,8 @@
 # Phase 3: three honest drones
 
+> Phase 3 is in development. These are development notes, and every result below is
+> preliminary.
+
 Goal: measure how well the swarm works when nobody lies.
 **Done when** baseline coverage and time to find are measured over at least 20 runs.
 
@@ -225,7 +228,7 @@ the paired ratios are the useful part until live batches exist.
   Archived evidence and the static-partition condition were added afterwards (below). The
   live baseline is still preliminary: one clean 3-drone pass, one run lost to a sim freeze.
 
-## Completing Phase 3 (2026-11-05)
+## Phase 3 development notes (2026-11-05)
 
 ### Obstacles: a wall hit no longer stalls the run
 
@@ -407,7 +410,7 @@ What it says:
   last Remote ID report says it is searching (`victim_repeat_stopped`); a 5-run check gives
   98.4% delivery again.
 
-## Ready for Phase 4
+## Planned Phase 4 experiments
 
 - The insider's slots: `PeerMessenger(hooks=...)` and `RemoteIdBroadcaster(hooks=...)` (sender
   hooks, the drone lies about what it transmits), `RemoteIdBus.add_link_hook` (in transit).

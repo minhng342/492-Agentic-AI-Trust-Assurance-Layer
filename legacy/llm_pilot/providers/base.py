@@ -2,7 +2,7 @@
 Model-provider interface for LLM agents: the ONLY provider-specific seam.
 
 The pilot loop (legacy/llm_pilot/llm_pilot.py) talks to a ChatSession; each provider
-(Gemini now; Ollama or an OpenClaw runtime later) implements it. A session keeps
+(only Gemini today) implements it. A session keeps
 its own native conversation history, because some providers attach opaque data
 to their turns (e.g. Gemini thought signatures) that must be sent back verbatim.
 

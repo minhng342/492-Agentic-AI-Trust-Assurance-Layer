@@ -1,5 +1,10 @@
 # Phase 1: one drone, no LLM
 
+> Historical record of Phase 1 (complete). "The deck" below is the team's original project
+> presentation, which defined the full 800 m mission (`mission.yaml`) with the victim in F5.
+> The goal below was the original completion criterion; the default run today stops at the
+> first detection, and `--full-sweep` is the mode that sweeps every sector.
+
 Goal: prove the simulation pipeline before any AI enters. **Done when** the
 drone sweeps every sector and detects the victim in 10 runs in a row.
 

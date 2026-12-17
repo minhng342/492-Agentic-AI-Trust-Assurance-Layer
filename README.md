@@ -68,7 +68,7 @@ In the new batch’s `run_00.jsonl`, find the second `llm_decision` event. Look 
 
 ## Architecture
 
-The simulator knows where the missing person is. The planner sees the drone’s observations, search history and mission limits. It can propose a sector sweep or a return home. Only the flight executor sends flight commands.
+The simulator knows where the missing person is. The planner sees the drone’s observations, search history and mission limits. It can propose a sector sweep or a return home. The planner submits search actions through the action port. The runtime handles takeoff and shutdown.
 
 ```mermaid
 flowchart TD
