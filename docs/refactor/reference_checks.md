@@ -140,4 +140,4 @@ team_self_only: peer clears are recorded but never accepted ...
 RESULT: SAME BEHAVIOUR
 exit=0
 ```
-Full outputs of attempts 7 to 12: `docs/refactor/reference_outputs/`.
+The full saved outputs of attempts 7 to 12 were removed from the tree; they are in the history at commit `b6bf7e3` (`git show b6bf7e3:docs/refactor/reference_outputs/<file>`).
