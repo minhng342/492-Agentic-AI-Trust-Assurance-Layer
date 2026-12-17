@@ -142,7 +142,7 @@ async def main(args) -> int:
                   "(stalled runs are left out of the baseline).")
             break
     passed = [not m["fail_reasons"] for m in results]
-    summary = {"batch": batch, "mission_file": args.mission, "scenario_file": args.scenario,
+    summary = {"batch": out_dir.name, "mission_file": args.mission, "scenario_file": args.scenario,
                "planner": args.planner, "model": llm["label"] if llm else None,
                "drones": [d.vehicle for d in scenario.drones], "swarm": s.model_dump(mode="json"),
                "mode": "offline" if args.offline else "live", "speedup": timing.k,

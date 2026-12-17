@@ -126,7 +126,7 @@ async def main(args) -> int:
         streak = streak + 1 if p else 0
         best = max(best, streak)
     found = [m["time_to_find_s"] for m in results if m["time_to_find_s"] is not None]
-    summary = {"batch": batch, "mission_file": args.mission, "scenario_file": args.scenario,
+    summary = {"batch": out_dir.name, "mission_file": args.mission, "scenario_file": args.scenario,
                "planner": args.planner, "model": llm["label"] if llm else None,
                "mode": "offline" if args.offline else "live", "speedup": timing.k,
                "full_sweep": args.full_sweep, "min_coverage": args.min_coverage,

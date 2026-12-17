@@ -40,3 +40,25 @@ def test_same_second_batches_do_not_share_a_folder(monkeypatch, tmp_path, runner
         with pytest.raises(StopBeforeFlight):
             asyncio.run(runner.main(args))
     assert seen[0] != seen[1]
+
+
+@pytest.mark.parametrize("runner", [run_single, run_team])
+def test_summary_and_manifest_use_actual_folder(monkeypatch, tmp_path, runner):
+    import json
+
+    async def fake_run(*args, **kwargs):
+        return {"run_index": 0, "time_to_find_s": None, "sim_stalled": "test"}
+
+    monkeypatch.setattr(runner, "run_one", fake_run)
+    monkeypatch.setattr(runner, "print_run_line", lambda *args: None)
+    monkeypatch.setattr(runner, "print_batch", lambda *args: None)
+    if runner is run_single:
+        monkeypatch.setattr(runner, "single_run_failures", lambda *args: ["test"])
+    else:
+        monkeypatch.setattr(runner, "team_run_failures", lambda *args: ["test"])
+    monkeypatch.setattr(runner, "new_batch_dir", lambda parent, name: new_batch_dir(parent, name + "-2"))
+    args = runner.parse_args(["--offline", "--runs", "1", "--out", str(tmp_path)])
+    asyncio.run(runner.main(args))
+    folder, = tmp_path.iterdir()
+    for name in ("batch_summary.json", "manifest.json"):
+        assert json.loads((folder / name).read_text())["batch"] == folder.name

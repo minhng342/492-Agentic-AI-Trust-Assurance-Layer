@@ -40,3 +40,12 @@ def test_summarize_answers_help():
     with pytest.raises(SystemExit) as stop:
         summarize_run.main(["--help"])
     assert stop.value.code == 0
+
+
+def test_unmatched_run_cannot_take_a_later_exact_match():
+    reference = [run(1, 30)]
+    for batch in ([run(0, 10), run(1, 30)], [run(1, 30), run(0, 10)]):
+        result = paired_comparison(reference, batch, n_boot=100)
+        assert result["unpaired"] == 1
+        assert [p["run_index"] for p in result["per_run"]] == [1]
+        assert result["speedup"]["mean"] == 1
