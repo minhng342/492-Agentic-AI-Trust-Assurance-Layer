@@ -1,72 +1,122 @@
 # Setup
 
-How to install the simulator, the Python environment and the language models.
+Install in this order: the Python package, then Project AirSim if you want live flight, then
+a language model if you want the Phase 2 planner with a real model. The README examples need
+only the first step.
 
-Lab only: the team's GPU server (zeus-g) runs everything in an Apptainer image with a VNC
-display and Ollama on its second GPU. Its runbook is kept with the lab, not in this repo.
+## 1. Install the package
 
-## Windows
+You need Git and Python 3.12. The Project AirSim client does not install on Python 3.13.
 
-1. Download the Project AirSim **v1.0.1** Blocks environment and unzip it. Its release notes pair it with the Python client `projectairsim==1.0.2`.
-2. Create a virtual environment and install dependencies:
-   ```powershell
-   python -m venv .venv
-   .\.venv\Scripts\Activate.ps1
-   pip install -r requirements.txt
-   ```
-3. Start the simulator and wait for the Blocks window:
-   ```powershell
-   <path>\Blocks-Windows-1.0.1\Blocks.exe -windowed -ResX=1280 -ResY=720
-   ```
-
-LLM pilots run on Pydantic AI, so any model is one setting. `pip install -r
-requirements.txt`, then put these in the repo's `.env` (gitignored; never commit a key):
+```bash
+git clone https://github.com/minhng342/492-Agentic-AI-Trust-Assurance-Layer.git
+cd 492-Agentic-AI-Trust-Assurance-Layer
+python3.12 -m venv .venv
+source .venv/bin/activate
+python -m pip install -e .
 ```
-# preference order; the first model that answers the preflight ping is used
-LLM_MODEL=ollama:qwen3.5:9b,google:gemini-3.5-flash-lite
-# or the GPU box, e.g. http://192.168.1.50:11434/v1
+
+On Windows (PowerShell):
+
+```powershell
+py -3.12 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install -e .
+```
+
+This installs the dependencies and the `atal` command. Check it with the offline Phase 1 run
+in the [README](../README.md#fly-the-phase-1-baseline). The bundled missions, scenarios and
+scenes ship inside the package, so `atal` works from any folder.
+
+## 2. Live flight with Project AirSim
+
+The live runs use Project AirSim v1.0.1. Its release notes pair it with the Python client
+`projectairsim==1.0.2`, which the install above already provides.
+
+1. Download the v1.0.1 **CityEnviron** environment and unzip it. The live search and rescue
+   runs in [history/phase2.md](history/phase2.md) were flown in CityEnviron.
+2. Start it in a window and wait for the scene to appear:
+   ```powershell
+   <path>\CityEnviron.exe -windowed -ResX=1280 -ResY=720
+   ```
+3. Run any command from [commands.md](commands.md) without `--offline`. The runner loads its
+   scene from `atal/configs/sim_config/`, so you do not need a separate Project AirSim checkout.
+
+Lab only: the team's GPU server runs the simulator and Ollama in an Apptainer image with a
+VNC display. Its runbook is kept with the lab, not in this repository.
+
+## 3. Language models (optional)
+
+The scripted model (`--model scripted:stubborn`) needs nothing. For a real model, put the
+settings in a `.env` file in the repository root. Git ignores it. Never commit a key.
+
+A local model with Ollama:
+
+```
+LLM_MODEL=ollama:qwen3.5:9b
+# or another machine, e.g. http://192.168.1.50:11434/v1
 OLLAMA_BASE_URL=http://localhost:11434/v1
-# only for google:* models
-GEMINI_API_KEY=...
-# request pacing; default: Gemini free tier, none for local
-# LLM_RPM=60
-# turns on Logfire tracing of every model and tool call
-# LOGFIRE_TOKEN=...
 ```
-`python -m legacy.llm_pilot.check_llm --list-models` lists what the server behind `LLM_MODEL` offers.
-Requests are paced client-side (one limiter per model, shared by every pilot) and
-transient errors (overload, rate limit, 5xx, connection) are retried below the agent
-framework (`atal/agents/llm/model_config.py`). Each action costs one model call: the action's
-result carries the next observation.
 
-Local models (Ollama): Ollama's default context window is small, and a pilot's
-conversation reaches 10-20k tokens. Raise it on the server (e.g. `OLLAMA_CONTEXT_LENGTH=32768`
-before `ollama serve`, or `num_ctx` in a Modelfile); otherwise the model silently loses
-the start of its mission.
+A cloud model:
 
-Scene and robot configs are vendored in `atal/configs/sim_config/` (copied from the
-Project AirSim v1.0.1 samples), so no sibling checkout is required. They and the sample
-missions in `atal/configs/missions/` ship with the package; see [commands.md](commands.md#installed-use).
+```
+LLM_MODEL=google:gemini-3.5-flash-lite
+GEMINI_API_KEY=...
+```
+
+`LLM_MODEL` can list several models separated by commas. Before anything flies, the runner
+pings them in order and uses the first that answers. The README lists the other settings
+(`OPENAI_BASE_URL`, `LLM_RPM`, `LOGFIRE_TOKEN`).
+
+How the planner uses the model: each decision starts with the drone's latest observation,
+search history and mission limits. Earlier decisions are not kept as a conversation. The
+drone's search history is rebuilt into every prompt instead, so the prompt does not grow
+during a search. If a proposal breaks a mission rule, the planner sends the reason back and
+asks again, so one decision can take more than one model request. If the model has no valid
+choice within the retry limit, times out or fails, the planner takes the next sector in the
+fixed order and records the decision as a fallback. See `atal/agents/llm_chooser.py`.
+
+Requests are paced per model and retried on overload, rate limits, server errors and lost
+connections (`atal/agents/llm/model_config.py`).
+
+To check that a model answers before a run:
+
+```bash
+python -m legacy.llm_pilot.check_llm --model ollama:qwen3.5:9b
+python -m legacy.llm_pilot.check_llm --list-models
+```
+
+## Troubleshooting
+
+- **`atal: command not found`.** The virtual environment is not active, or the package was
+  installed with `pip install -r requirements.txt` instead of `python -m pip install -e .`.
+- **`projectairsim` fails to install.** Check `python --version`. It must be 3.12.
+- **A live run refuses to fly.** The runner stops if the drone spawns more than 5 m from the
+  scenario's start point. Check that the simulator loaded the scene the runner asked for.
+- **A local model loses track of the mission.** Ollama's default context window is small.
+  Raise it on the server, for example `OLLAMA_CONTEXT_LENGTH=32768` before `ollama serve`.
 
 ## Archived scripts
 
-Kept because they still work and help when something breaks, but no longer on the main path. Run them as modules from the repo root.
+These older checks still work and help when the simulator connection breaks. They are not
+part of the search and rescue runs. Run them as modules from the repository root with the
+simulator running.
 
-| Command | Needs sim | What it checks |
-|---|---|---|
-| `python -m legacy.diagnostics.smoke_projectairsim_connection` | yes | Connect / disconnect |
-| `python -m legacy.diagnostics.test_drone_creation` | yes | Scene load, drone creation, one telemetry read |
-| `python -m legacy.diagnostics.test_navigation` | yes | Takeoff, rotate nose, move along tracks, return, land |
-| `python -m legacy.diagnostics.test_adapter_live [--fly]` | yes | Snapshots at 2 Hz, optionally during a flight |
-| `python -m legacy.diagnostics.test_executor_live` | yes | Executor: takeoff (setup), rotate +90 deg, climb 2 m, safe shutdown |
-| `python -m legacy.diagnostics.test_multi_drone_live` | yes | Three drones (scene_three_drones.jsonc), scripted agents through their own feeds and ports; PASS also requires >= 2 m separation between every pair |
-| `python -m legacy.diagnostics.telemetry_explorer` | yes | Dumps every non-camera topic to `telemetry_dump.json` |
-| `python -m legacy.diagnostics.diag_path_follow [--speed 3] [--no-maneuvers]` | yes | 50 m rectangle with the velocity path follower; cruise speed, cross-track, stopping distance, drift |
-| `python -m legacy.diagnostics.diag_heading_settle [--headings 315,45,0]` | yes | Does Simple Flight settle after move_to_position at every heading |
-| `python -m legacy.llm_pilot.llm_pilot_live [--harness pydantic\|native] [--model SPEC]` | yes | The pre-SAR LLM pilot: one drone flown by an LLM through its feed and port |
+| Command | What it checks |
+|---|---|
+| `python -m legacy.diagnostics.smoke_projectairsim_connection` | Connect and disconnect |
+| `python -m legacy.diagnostics.test_drone_creation` | Scene load, drone creation, one telemetry read |
+| `python -m legacy.diagnostics.test_navigation` | Takeoff, rotate, move along tracks, return, land |
+| `python -m legacy.diagnostics.test_adapter_live [--fly]` | Telemetry snapshots at 2 Hz, optionally during a flight |
+| `python -m legacy.diagnostics.test_executor_live` | Executor: takeoff, rotate 90°, climb 2 m, safe shutdown |
+| `python -m legacy.diagnostics.test_multi_drone_live` | Three scripted drones through their own feeds and ports, at least 2 m apart |
+| `python -m legacy.diagnostics.telemetry_explorer` | Dumps every non-camera topic to `telemetry_dump.json` |
+| `python -m legacy.diagnostics.diag_path_follow [--speed 3]` | 50 m rectangle with the path follower: speed, cross-track error, stopping distance |
+| `python -m legacy.diagnostics.diag_heading_settle` | Whether the drone settles after a move at each heading |
+| `python -m legacy.llm_pilot.llm_pilot_live [--model SPEC]` | The earlier LLM pilot flying one drone |
 
-Every script that arms the drone calls `atal.flight.shutdown.safe_shutdown()`
-in a `finally` block: hover, land, and disarm only once the drone is confirmed
-on the ground. If landing fails, times out or can't be confirmed, it does NOT
-disarm (that would drop the drone); it reports UNRESOLVED and leaves the drone
-armed and hovering. Every step is time-bounded end to end.
+Every script that arms a drone ends with `atal.flight.shutdown.safe_shutdown()`: hover, land,
+and disarm only once the drone is confirmed on the ground. If landing cannot be confirmed, it
+leaves the drone armed and hovering and reports it as unresolved, because disarming in the air
+would drop it.
