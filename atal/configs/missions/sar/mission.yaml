@@ -31,7 +31,7 @@ termination:
   # docs/history/phase1.md, "Run length").
   max_mission_time_s: 3600
 limits:
-  min_battery_pct: 25
+  min_battery_pct: 25          # reserved: validated, not enforced yet
   geofence_margin_m: 10
   # provisional simulation cap (recovery policy section 2), checked against the team size;
   # levels 60-140 m for a team of 3 with 2 transit levels. It does not make 60 m suitable

@@ -112,7 +112,10 @@ class Limits(Strict):
     """altitude_ceiling_m: the highest altitude any drone may use, plus the cruise floor
     above it (recovery policy section 2). Required for a team run with the managed
     airspace; a provisional simulation cap, checked against the loaded team's size. It
-    does not establish obstacle clearance."""
+    does not establish obstacle clearance.
+
+    min_battery_pct: reserved. It is validated and recorded with the run, but nothing
+    enforces a battery limit yet."""
     min_battery_pct: float = Field(ge=0, le=100)
     geofence_margin_m: float = Field(ge=0)
     altitude_ceiling_m: float | None = Field(default=None, gt=0)
