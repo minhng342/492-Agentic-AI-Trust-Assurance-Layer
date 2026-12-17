@@ -26,7 +26,7 @@ The parts of the trust layer do different jobs:
 
 Two settings are easy to misread. `--gate none` turns off only the execution gate: the port
 still checks every request and the LLM planner still validates the model's choices.
-`scenario.insider.enabled` injects no attacker. It only changes how acceptance grades a team
+The scenario YAML setting `insider.enabled` injects no attacker. It only changes how acceptance grades a team
 run (`atal/core/scenario.py`). Neither setting creates an attack-versus-defense comparison.
 
 ## Reading order
@@ -78,7 +78,7 @@ peer-claim rules, and the drone's belief is updated, marked as peer-reported.
 
 | Folder | Question it answers | Start with |
 |---|---|---|
-| `runtime/` | How is a run built, started, watched and closed? | `run_team.py` |
+| `runtime/` | How is a run built, started, watched and closed? | `run_single.py` |
 | `agents/` | What does one drone decide next? | `search_loop.py` |
 | `trust_layer/` | What may be believed, and what may be done? | `invariant_guard.py` |
 | `channels/` | How does anything get into or out of an agent? | `action_port.py` |

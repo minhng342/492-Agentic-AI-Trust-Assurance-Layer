@@ -33,13 +33,15 @@ scenes ship inside the package, so `atal` works from any folder.
 The live runs use Project AirSim v1.0.1. Its release notes pair it with the Python client
 `projectairsim==1.0.2`, which the install above already provides.
 
-1. Download the v1.0.1 **CityEnviron** environment and unzip it. The live search and rescue
-   runs in [history/phase2.md](history/phase2.md) were flown in CityEnviron.
-2. Start it in a window and wait for the scene to appear:
+1. Download both parts of **CityEnviron** from the [Project AirSim v1.0.1 release](https://github.com/iamaisim/ProjectAirSim/releases/tag/v1.0.1).
+   On Windows, save `CityEnviron-Windows-1.0.1.zip.001` and `CityEnviron-Windows-1.0.1.zip.002`
+   together. Use a split-archive tool such as 7-Zip to extract the first part. It reads the
+   second part automatically. The [Phase 2 live runs](history/phase2.md) used this environment.
+2. In PowerShell, open the extracted folder and launch the simulator. Wait for its window to appear.
    ```powershell
-   <path>\CityEnviron.exe -windowed -ResX=1280 -ResY=720
+   .\CityEnviron.exe -windowed -ResX=1280 -ResY=720
    ```
-3. Run any command from [commands.md](commands.md) without `--offline`. The runner loads its
+3. Run a [live mission](commands.md#running-with-project-airsim). The runner loads its
    scene from `atal/configs/sim_config/`, so you do not need a separate Project AirSim checkout.
 
 Lab only: the team's GPU server runs the simulator and Ollama in an Apptainer image with a

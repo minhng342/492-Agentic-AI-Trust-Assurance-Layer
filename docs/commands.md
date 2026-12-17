@@ -1,7 +1,7 @@
 # Commands
 
 The commands for running experiments and reading their results. [setup.md](setup.md) covers
-installation. Every example uses the `atal` command, which works from any folder.
+installation. The `atal` command works from any folder. Run the development and legacy examples from the repository root.
 `python run_sar_mission.py` and `python run_sar_swarm.py` in the repository root do the same
 as `atal mission` and `atal swarm`.
 
@@ -20,7 +20,7 @@ Line breaks with `\` are Bash syntax. In PowerShell, put the command on one line
 
 The scenario sets how many runs a batch has: 10 for the one-drone scenarios and 20 for the
 team scenarios. Add `--runs 1` for a quick check. Each run uses a different seed, so the
-victim is somewhere else each time.
+victim location can change between runs.
 
 ## Phase 1: fixed search
 
@@ -89,8 +89,9 @@ Useful options:
 | `--obstacle NAME:N0,N1,E0,E1,TOP` | Adds a box obstacle |
 | `--reference BATCH` | Adds a paired speed-up against an earlier batch to `batch_summary.json` |
 
-`scenario.insider.enabled` in a scenario file does not add an attacker. It only stops the
-acceptance checks from failing a run for invalid peer messages. Insider attacks are Phase 4,
+Setting `insider.enabled` to `true` in the scenario YAML does not add an attacker. It
+exempts invalid peer messages and sender identity mismatches from the honest-team
+acceptance checks. Message processing errors still fail the run. Insider attacks are Phase 4,
 which has not started.
 
 ## Running with Project AirSim
@@ -127,7 +128,7 @@ changes the parent folder. A batch holds:
 A run passes when the victim is found, every drone is home and landed, and the run log is
 complete. The full list is in `atal/runtime/acceptance.py`.
 
-In these commands, replace `BATCH` with the batch folder:
+In these commands, replace `BATCH` and `REFERENCE` with the names of the batch folders:
 
 ```bash
 atal summarize runs/sar/BATCH/run_00.jsonl
@@ -139,8 +140,9 @@ atal archive runs/sar/BATCH --reference runs/sar/REFERENCE
 `summarize` follows each submitted action from its observation to the gate, the result and
 the feedback the planner got. A model choice the planner refused never becomes an action, so
 look for retries in the `llm_decision` events of the event log. `plot` redraws the SVG.
-`compare` pairs runs with the same seed across batches. `archive` packs batches into an
-evidence folder. Each takes `--help`.
+`compare` pairs runs by victim coordinates when available and otherwise uses the seed
+and run index. `archive` packs batches into an evidence folder. Use `--help` with `plot`,
+`compare` or `archive`. The `summarize` command takes a log path directly.
 
 ## Development commands
 
