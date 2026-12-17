@@ -154,9 +154,7 @@ async def fly_team_drone(ctx, pads, team_size: int, drone, res: dict, airspace=N
     took_off = False
     try:
         if airspace is not None:
-            snap = ctx.adapter.get_snapshot(vid)
-            r = await airspace.startup(
-                vid, (snap.position_ned_m.x, snap.position_ned_m.y), drone.launch_altitude_m)
+            r = await airspace.startup(vid)
             if r is None:
                 raise RuntimeError("startup not granted: the drone stayed on its pad")
             drone.recovery.startup = r

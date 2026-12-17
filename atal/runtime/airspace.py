@@ -8,7 +8,7 @@ landing clearance).
     air = TeamAirspace.build(mission, vids, recorder, timing)     # None if unmanaged
     air.attach(team)                       # pauses go to each drone's sector executor
     task = air.survey(adapter, stop)       # surveillance at 5 Hz of sim time
-    r = await air.startup(vid, pad_xy, launch_alt_m)   # before takeoff: granted and started
+    r = await air.startup(vid)             # before takeoff: granted and started
 
 The manager is trusted flight-safety infrastructure. It runs the same way in every
 comparison condition, and what it contributes to separation is not evidence for the
@@ -94,7 +94,7 @@ class TeamAirspace:
             await asyncio.sleep(period)
 
     # ------------------------------------------------------------ startup
-    async def startup(self, vid: str, pad_xy, launch_alt_m: float):
+    async def startup(self, vid: str):
         """Wait for this drone's startup reservation (granted top-down: the highest level
         first) and start it. Returns the ACTIVE reservation, or None if it was not
         granted in time (the drone then stays on its pad)."""

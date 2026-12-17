@@ -64,11 +64,6 @@ class TrackTolerance:
     dwell_s: float = 0.5
 
 
-@dataclass(frozen=True)
-class GroundTolerance:
-    dwell_s: float = 0.0   # ground_state already includes its own 1 s stillness dwell
-
-
 # ---------------------------------------------------------------- geometry
 def heading_error_deg(target_deg: float, actual_deg: float) -> float:
     """Signed smallest angle from actual to target, in (-180, 180]."""

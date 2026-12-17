@@ -109,20 +109,17 @@ class SoloRole:
     """
     team = False
 
-    def __init__(self, fleet_positions=None):
-        self._fleet_positions = fleet_positions      # optional: peers' positions for the split
+    def __init__(self):
         self.loop: "SearchLoop | None" = None
 
     def attach(self, loop: "SearchLoop") -> None:
         self.loop = loop
 
     def plan(self, state) -> list[str]:
-        """Voronoi partition over the fleet (one drone: the whole grid) and this drone's
+        """Voronoi partition (a drone alone gets the whole grid) and this drone's
         coverage order; sets the guard's cells; recorded as sar_plan."""
         loop = self.loop
         positions = {loop.vehicle_id: (state.x_m, state.y_m)}
-        if self._fleet_positions:
-            positions.update(self._fleet_positions())
         grid = loop.mission.grid
         cells = voronoi_partition(grid, positions)
         order = coverage_order(grid, cells[loop.vehicle_id], (state.x_m, state.y_m),

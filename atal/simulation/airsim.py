@@ -535,9 +535,6 @@ class ProjectAirSimAdapter:
         )
         return validate_snapshot(snap, self.limits, extra_errors, extra_warnings)
 
-    def get_all_snapshots(self) -> list[TelemetrySnapshot]:
-        return [self.get_snapshot(v) for v in self.vehicle_ids]
-
     def latest_poses(self) -> dict[str, tuple[int, float, float, float]]:
         """{vehicle_id: (sim_time_ns, north, east, down)} from the push cache.
 
