@@ -5,7 +5,7 @@ traffic pauses to each drone's sector executor. The rules themselves live in
 atal/airspace/ (the manager) and atal/flight/recovery.py (each drone's climbs, descents and
 landing clearance).
 
-    air = TeamAirspace.build(mission, vids, recorder, timing)     # None if unmanaged
+    air = TeamAirspace.build(mission, vids, recorder, timing, pad_zone_s)   # None if unmanaged
     air.attach(team)                       # pauses go to each drone's sector executor
     task = air.survey(adapter, stop)       # surveillance at 5 Hz of sim time
     r = await air.startup(vid)             # before takeoff: granted and started

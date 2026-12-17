@@ -604,3 +604,9 @@ def test_a_batch_where_every_run_stalled_prints_no_baseline(capsys, tmp_path):
                 mf, tmp_path)
     out = capsys.readouterr().out
     assert "no baseline" in out and "RESULT: FAIL" in out
+
+
+@pytest.mark.parametrize("count", ["0", "-1", "4"])
+def test_a_drone_count_outside_the_scenario_is_refused(count, capsys):
+    assert asyncio.run(main(parse_args(["--offline", "--drones", count]))) == 2
+    assert "--drones must be between 1 and 3" in capsys.readouterr().out

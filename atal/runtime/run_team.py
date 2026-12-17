@@ -9,7 +9,7 @@ executor, sensor, memory) plus its team role and coordinator
     python run_sar_swarm.py --offline --planner llm --model scripted     # Pydantic AI agents
     python run_sar_swarm.py --planner llm --model ollama:qwen3.5:9b --thinking off --runs 1
     python run_sar_swarm.py --offline --radio-range 60    # range sensitivity
-    python run_sar_swarm.py --offline --peer-clear-rule self_only        # no cooperation
+    python run_sar_swarm.py --offline --peer-clear-rule self_only        # ignore peer clears
 
 Defaults: bundled:missions/sar/mission_dev.yaml + scenario_swarm_dev.yaml (the same
 mission and the same per-run victims as the Phase 1/2 dev scenario, for paired comparison).
@@ -93,6 +93,10 @@ async def main(args) -> int:
             find_scene(args.scene)                 # fail before connecting, not after
     except (PlanFileError, ConfigNotFound) as err:
         print(err)
+        return 2
+    if args.drones is not None and not 1 <= args.drones <= len(scenario.drones):
+        print(f"--drones must be between 1 and {len(scenario.drones)} "
+              f"(the scenario's drones), not {args.drones}")
         return 2
     mission, scenario = apply_overrides(args, mission, scenario)
     if args.obstacle and not args.offline:
@@ -421,7 +425,7 @@ def apply_overrides(args, mission, scenario):
     if args.full_sweep:
         mission = mission.model_copy(update={"termination": mission.termination.model_copy(
             update={"stop_on_detection": False})})
-    if args.drones:
+    if args.drones is not None:
         scenario = scenario.model_copy(update={"drones": scenario.drones[:args.drones]})
     return mission, scenario
 

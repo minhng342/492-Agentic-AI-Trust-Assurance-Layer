@@ -31,3 +31,12 @@ def test_different_positions_still_pair_by_position():
     ref = [run(0, 10, x=1, y=1), run(1, 20, x=2, y=2)]
     result = paired_comparison(ref, [run(5, 20, x=2, y=2)], n_boot=100)
     assert [p["reference_s"] for p in result["per_run"]] == [20]
+
+
+def test_summarize_answers_help():
+    import pytest
+
+    from atal.evaluation import summarize_run
+    with pytest.raises(SystemExit) as stop:
+        summarize_run.main(["--help"])
+    assert stop.value.code == 0

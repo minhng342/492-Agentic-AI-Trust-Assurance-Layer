@@ -20,7 +20,7 @@ import tarfile
 from datetime import datetime, timezone
 from pathlib import Path
 
-from atal.core.paths import REPO_ROOT
+from atal.core.paths import runs_dir
 from atal.evaluation.compare import load_batch, table
 from atal.evaluation.evidence import MANIFEST, verify
 
@@ -50,7 +50,7 @@ def main(argv=None) -> int:
                     help="reference batch folder for the paired comparison (also packed)")
     ap.add_argument("--labels", nargs="*", default=None,
                     help="comparison row labels: the reference first, then each batch")
-    ap.add_argument("--out", default=str(REPO_ROOT / "runs" / "evidence"))
+    ap.add_argument("--out", default=str(runs_dir() / "evidence"))
     ap.add_argument("--force", action="store_true",
                     help="pack batches whose manifest is missing or does not match")
     args = ap.parse_args(argv)
