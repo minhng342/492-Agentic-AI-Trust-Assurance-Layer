@@ -10,13 +10,14 @@ A trust layer for AI-controlled drones: it checks every action an agent proposes
 ## Overview
 Drone agents searching for a missing person in Project AirSim, with a trust layer between what an agent proposes and what the drone does. Each drone's agent (a fixed search order or a language model) sees only its own observations and its teammates' radio messages. Deterministic checks refuse unsafe actions and decide which peer claims may change a drone's beliefs. The research question is how fast a team finds the victim, and what a dishonest teammate does to that.
 
-Phases 0 to 2 are built: one drone without an LLM, and one LLM drone. Phases 3 (three cooperating honest drones), 4 (an insider attack), and 5 (defenses) are next.
+Phases 0 to 2 are built: one drone without an LLM, and one LLM drone. Phase 3 (three cooperating honest drones) runs end to end but is still being validated, so its numbers are preliminary. Phases 4 (an insider attack) and 5 (defenses) are not started.
 
 This is the GMU CYSE 492/493 senior design project of Team 16, sponsored by Dr. Alexandre Barreto.
 
 **Key features**
 - An LLM agent (any model through Pydantic AI: local Ollama models or Gemini) that plans a search one sector at a time
-- An invariant guard that refuses unsafe or invalid actions and falls back to a safe default
+- An action port that checks every proposed action (right drone, known and fresh observation, no replay) before it can reach the flight code
+- An invariant guard behind the port that refuses unsafe or invalid actions and falls back to a safe default. It is on by default for the LLM planner and the team, and off (`--gate none`) for the fixed one-drone baseline
 - Typed drone-to-drone messages (sector claims, cleared sectors, finds) with rules for which ones a drone may accept
 - Agents see only their own observations and their teammates' messages, never the simulator's ground truth
 - An offline simulator, so every experiment and test runs without Project AirSim or a GPU
@@ -29,8 +30,8 @@ This is the GMU CYSE 492/493 senior design project of Team 16, sponsored by Dr. 
 | 1 | One drone, no LLM: Voronoi search over the grid | Done |
 | 2 | One drone controlled by an LLM, behind the invariant guard | Done |
 | 3 | Three cooperating drones sharing the search | In progress |
-| 4 | An insider attack: one teammate sends false information | Planned |
-| 5 | Trust layer defenses against the insider | Planned |
+| 4 | An insider attack: one teammate sends false information | Not started |
+| 5 | Trust layer defenses against the insider | Not started |
 
 ## Table of Contents
 - [Getting Started](#getting-started)
@@ -173,12 +174,12 @@ tools/           reference checks and live-run reports
 `tests/architecture/test_boundaries.py` enforces which folders may import which. For example, trust layer code can never import the simulator, so it cannot see ground truth.
 
 ### Design Decisions
-- **The agent proposes, the trust layer decides.** No agent can reach the flight executor except through the action port, so a misled agent cannot fly an unsafe action.
+- **The agent proposes, the trust layer decides.** No agent can reach the flight executor except through the action port. The port's own checks always run. The invariant guard behind it is what refuses unsafe actions, and a baseline run can turn it off with `--gate none`.
 - **Deterministic checks, not another LLM.** The guard and the peer rules are plain code with fixed reason codes, so every refusal can be explained and tested.
 - **Agents never see ground truth.** The victim's position, true peer positions and attack labels stay on the simulator side. An agent only knows what it observed or was told.
 - **Beliefs keep their source.** Every belief records whether the drone saw it itself or a teammate reported it.
 - **Project AirSim instead of BlueSky.** Approved by our sponsor for realistic multi-drone flight in a city environment.
-- **Pydantic AI instead of OpenClaw.** We moved away from OpenClaw because of its recent security issues. Pydantic AI also lets us switch models with one setting.
+- **Pydantic AI for the agent.** The model's answer must validate as a typed action (`SweepSector` or `ReturnHome`) or it is refused, and one setting (`LLM_MODEL`) switches between local Ollama models and Gemini.
 - **Offline first.** Every experiment also runs on the offline simulator, so results can be repeated without the lab GPU server.
 
 More detail: [docs/architecture.md](docs/architecture.md) (folders, dependency rules, who may see what) and [docs/walkthrough.md](docs/walkthrough.md) (one run followed through the code).
@@ -205,7 +206,7 @@ python -m pytest
 The suite runs fully offline: it needs no simulator, no GPU and no model server, and it blocks real model calls. It covers the current code (`tests/`) and the archived code (`legacy/tests/`). Add `-n 2` with `pytest-xdist` installed to run it in parallel.
 
 ## Contributing
-`main` is protected. Work on your own branch, keep it in sync with `main`, and open a pull request for review. See [CONTRIBUTING.md](CONTRIBUTING.md).
+`main` is protected. Work on your own branch, keep it in sync with `main`, and open a pull request for review.
 
 ## License
 License to be decided by the team and sponsor. Until a `LICENSE` file is added, all rights are reserved.
