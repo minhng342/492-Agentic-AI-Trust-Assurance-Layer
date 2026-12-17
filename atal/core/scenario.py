@@ -18,7 +18,11 @@ class DroneStart(Strict):
 
 
 class Insider(Strict):
-    enabled: bool = False                            # Phase 4 onward
+    """An experiment label, not an attack. No insider is injected yet (Phase 4 is not
+    started). Setting enabled only tells acceptance (atal/runtime/acceptance.py) not to fail
+    a run for invalid peer messages or identity mismatches, which an honest team never
+    sends."""
+    enabled: bool = False
 
 
 class Scenario(Strict):

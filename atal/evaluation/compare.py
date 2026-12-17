@@ -11,8 +11,10 @@ comparison is per victim (paired), not of two means.
     pc["time_saved_s"] {"mean", "ci95"}: reference - batch, seconds
     pc["faster"]       pairs where the batch found the victim sooner
 
-Pairs are matched on the victim's position (any batch format with run["victim"]); a run
-whose victim has no match in the reference is "unpaired". A pair where either side did
+Pairs are matched on the victim's position (any batch format with run["victim"]), and each
+reference run is used at most once. If either batch repeats a position, require matching
+seed and run index at that position. Missing identifiers or unmatched rows count as
+unpaired. A pair where either side did
 not find the victim has no speedup: it is counted under not_found and left out of the
 interval (with every run found, as in the offline batches, nothing is left out).
 
@@ -31,6 +33,7 @@ import json
 import random
 import statistics
 import sys
+from collections import Counter
 from pathlib import Path
 
 
@@ -81,17 +84,31 @@ def _r(x, nd=3):
 
 
 def paired_comparison(reference, runs, reference_label=None, n_boot=10000, seed=0) -> dict:
+    reference_runs = _runs(reference)
+    runs = _runs(runs)
+    repeated = {key for group in (reference_runs, runs)
+                for key, count in Counter(map(_key, group)).items() if count > 1}
+
+    def match_key(row):
+        position = _key(row)
+        if position not in repeated:
+            return position
+        if row.get("seed") is None or row.get("run_index") is None:
+            return None
+        return position, row["seed"], row["run_index"]
+
     ref = {}
-    for r in _runs(reference):
-        ref.setdefault(_key(r), r)
+    for row in reference_runs:
+        key = match_key(row)
+        if key is not None:
+            ref.setdefault(key, []).append(row)
     pairs, unpaired, nf_ref, nf_batch = [], 0, 0, 0
     for r in runs:
-        if r.get("sim_stalled"):
-            continue
-        q = ref.get(_key(r))
-        if q is None:
+        candidates = ref.get(match_key(r))
+        if not candidates:
             unpaired += 1
             continue
+        q = candidates.pop(0)
         a, b = q.get("time_to_find_s"), r.get("time_to_find_s")
         entry = {"run_index": r.get("run_index"), "victim_sector": r.get("victim_sector"),
                  "reference_s": a, "batch_s": b,

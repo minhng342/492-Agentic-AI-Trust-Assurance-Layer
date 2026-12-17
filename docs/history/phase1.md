@@ -1,6 +1,11 @@
 # Phase 1: one drone, no LLM
 
-Goal (deck slide 11): prove the simulation pipeline before any AI enters. **Done when** the
+> Historical record of Phase 1 (complete). "The deck" below is the team's original project
+> presentation, which defined the full 800 m mission (`mission.yaml`) with the victim in F5.
+> The goal below was the original completion criterion; the default run today stops at the
+> first detection, and `--full-sweep` is the mode that sweeps every sector.
+
+Goal: prove the simulation pipeline before any AI enters. **Done when** the
 drone sweeps every sector and detects the victim in 10 runs in a row.
 
 Everything in this phase is plain, deterministic code. Phase 2 replaces exactly one box,
@@ -9,7 +14,7 @@ actions, so the port, executor, memory and logs carry over unchanged.
 
 ## What was built
 
-| Deliverable (10/28 meeting) | Where |
+| Deliverable | Where |
 |---|---|
 | Repository with the simulation harness | `run_sar_mission.py` (one command, N seeded runs, live or `--offline`) |
 | Mission file and Pydantic data models | `atal/configs/missions/sar/*.yaml`, `atal/core/mission.py`, `atal/core/scenario.py`, `atal/core/belief.py` |

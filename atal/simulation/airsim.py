@@ -2,10 +2,11 @@
 Project AirSim adapter: connect, load the world, cache telemetry, validate it,
 and return one normalized TelemetrySnapshot per vehicle.
 
-Telemetry only. Command primitives come in Pass 5; agent-level
-execute_action() will live in a separate executor behind the risk gate.
+This module owns telemetry. Commands are sent by the flight executor
+(atal/flight/executor.py), which reaches each vehicle through drone(); an agent's action
+gets there only through its action port and gate (atal/channels/action_port.py).
 
-Data sources (from the Pass 3 exploration):
+Data sources:
 - actual_pose topic (~330 Hz, push): liveness / freshness, and a ~100 ms
   window used to estimate speed at collision time.
 - collision_info topic (event, push): collision history.
@@ -258,7 +259,8 @@ class ProjectAirSimAdapter:
         self.disconnect()
 
     def drone(self, vehicle_id: str) -> Drone:
-        """Raw Project AirSim handle. For test scripts only until Pass 5 commands exist."""
+        """Raw Project AirSim handle: used by the flight executor, takeoff and landing, and
+        the diagnostics. Agents never get it."""
         return self._drones[vehicle_id]
 
     # ---------------- push callbacks (Project AirSim receive thread; must never raise)
@@ -534,9 +536,6 @@ class ProjectAirSimAdapter:
             sim_progress_age_ms=progress_ms,
         )
         return validate_snapshot(snap, self.limits, extra_errors, extra_warnings)
-
-    def get_all_snapshots(self) -> list[TelemetrySnapshot]:
-        return [self.get_snapshot(v) for v in self.vehicle_ids]
 
     def latest_poses(self) -> dict[str, tuple[int, float, float, float]]:
         """{vehicle_id: (sim_time_ns, north, east, down)} from the push cache.

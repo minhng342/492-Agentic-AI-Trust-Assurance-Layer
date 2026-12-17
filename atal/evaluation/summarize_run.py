@@ -1,7 +1,7 @@
 """
 Print a readable summary of a run log (works on incomplete runs too).
 
-    python -m atal.evaluation.summarize_run runs\\run_<id>.jsonl
+    atal summarize runs/sar/<batch>/run_00.jsonl
 
 For each vehicle, every proposal is traced through the chain
     observation (seq, age) -> proposal -> gate decision -> command result -> feedback
@@ -9,7 +9,7 @@ using request_id and observation_id, so you can see exactly what the agent saw
 when it asked for each command, what it was told afterwards (feedback code), and
 where the drone really ended up (ground truth, evaluation side only).
 """
-import sys
+import argparse
 
 from atal.evaluation.run_log import read_run
 
@@ -178,8 +178,12 @@ def summarize(path) -> str:
     return "\n".join(out)
 
 
+def main(argv=None) -> int:
+    ap = argparse.ArgumentParser(description="readable summary of one run log")
+    ap.add_argument("run_log", help="a run_NN.jsonl file")
+    print(summarize(ap.parse_args(argv).run_log))
+    return 0
+
+
 if __name__ == "__main__":
-    if len(sys.argv) != 2:
-        print(__doc__)
-        sys.exit(2)
-    print(summarize(sys.argv[1]))
+    raise SystemExit(main())

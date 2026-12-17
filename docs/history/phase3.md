@@ -1,6 +1,9 @@
 # Phase 3: three honest drones
 
-Goal (deck slide 16, roadmap rev 5): measure how well the swarm works when nobody lies.
+> Phase 3 is in development. These are development notes, and every result below is
+> preliminary.
+
+Goal: measure how well the swarm works when nobody lies.
 **Done when** baseline coverage and time to find are measured over at least 20 runs.
 
 Each drone is the same design as Phases 1 and 2 (feed, planner, invariant guard, action
@@ -85,8 +88,8 @@ heard: the bus never queues messages. That is why the find is repeated.
 
 ## Decisions taken (all reversible, flagged for review)
 
-1. **A single honest peer's `SectorCleared` is accepted** (roadmap open item). It is the
-   cooperation baseline; Phase 4's "E6 is clear" attacks exactly this, and Phase 5's
+1. **A single honest peer's `SectorCleared` is accepted.** It is the
+   cooperation baseline; a Phase 4 "E6 is clear" attack would target exactly this, and Phase 5's
    corroboration rule (`peer_clear_rule: corroborated`, already implemented) is the defense.
 2. **A peer's `VictimDetected` ends the search for the hearer** (`accept`). The other drones fly
    home instead of verifying. Phase 4's false find therefore stops the whole swarm; a
@@ -122,7 +125,11 @@ The `baseline` block of `batch_summary.json`: found count, time to find and miss
 (mean, median, min, max, p90, stdev), coverage at the end, sectors swept, duplicate sweeps,
 overall delivery ratio, minimum separation, finds per drone.
 
-## Baseline results (offline, kinematic sim)
+## Preliminary development runs (offline, kinematic sim)
+
+> **Preliminary development runs.** These numbers come from the offline kinematic simulator
+> while Phase 3 was being built. Phase 3 is still in progress and has not been validated,
+> so they are not results and should not be cited as findings.
 
 Dev mission (8 x 8 sectors of 20 m, 5 m/s, layers 150 / 160 / 170 m, radio range 150 m),
 `scenario_swarm_dev.yaml`, seed 42, 20 runs, a different random victim per run. The one-drone
@@ -194,7 +201,7 @@ the paired ratios are the useful part until live batches exist.
   message whose `sender_id`, or a Remote ID report whose `uas_id`, is not that transmitter is
   dropped and recorded as `identity_mismatch`. The audit's reproduction (one drone sending
   `SectorCleared(B2)` as FakeA then FakeB passed `corroborated`) is now a test and fails to
-  clear B2. This is the professor's authenticated insider: a known teammate that can lie about
+  clear B2. This is the project's threat model, an authenticated insider: a known teammate that can lie about
   content, not about who it is. `identity: unverified` keeps spoofing as a separately labelled
   condition. Agents still never see true positions or who is malicious.
 - **Peer-processing errors fail the run.** A delivered message the coordinator fails to act on
@@ -221,7 +228,7 @@ the paired ratios are the useful part until live batches exist.
   Archived evidence and the static-partition condition were added afterwards (below). The
   live baseline is still preliminary: one clean 3-drone pass, one run lost to a sim freeze.
 
-## Completing Phase 3 (2026-11-05)
+## Phase 3 development notes (2026-11-05)
 
 ### Obstacles: a wall hit no longer stalls the run
 
@@ -354,7 +361,11 @@ plan; the climb to 150 m and the staging flight take about 2 minutes of that): i
 experiment, so it does not fail the run by itself (the victim still has to be found and
 everyone has to land).
 
-### Comparison table (offline, commit 9c38d9b, 2026-11-05)
+### Comparison table: preliminary development runs (offline, commit 9c38d9b, 2026-11-05)
+
+> **Preliminary development runs.** These numbers come from the offline kinematic simulator
+> while Phase 3 was being built. Phase 3 is still in progress and has not been validated,
+> so they are not results and should not be cited as findings.
 
 Dev mission, seed 42, 20 runs per condition, the same 20 victims in every row, kinematic sim
 x50. Paired speedup per victim against the one-drone row, 95% bootstrap intervals
@@ -399,7 +410,7 @@ What it says:
   last Remote ID report says it is searching (`victim_repeat_stopped`); a 5-run check gives
   98.4% delivery again.
 
-## Ready for Phase 4
+## Planned Phase 4 experiments
 
 - The insider's slots: `PeerMessenger(hooks=...)` and `RemoteIdBroadcaster(hooks=...)` (sender
   hooks, the drone lies about what it transmits), `RemoteIdBus.add_link_hook` (in transit).

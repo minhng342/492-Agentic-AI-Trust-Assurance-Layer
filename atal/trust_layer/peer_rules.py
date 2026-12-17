@@ -1,5 +1,5 @@
 """
-Precondition rules for peer claims (Phase 3, deck slide 16): when may a claim from a peer
+Precondition rules for peer claims (Phase 3): when may a claim from a peer
 change what this drone believes or does? Plain Python, written by the team, never the LLM.
 
     rule                 claim             accepted when
@@ -17,9 +17,10 @@ change what this drone believes or does? Plain Python, written by the team, neve
                                            receipt; a newer claim from the same sender
                                            replaces its older one (one claim per drone)
 
-Decision for Phase 3 (roadmap open item): a single honest peer's SectorCleared IS accepted.
-That is the baseline Phase 4 attacks ("E6 is clear") and Phase 5's corroboration rule
-defends. Every verdict is recorded with the message ids behind it (design rule 4).
+Default for Phase 3: a single peer's SectorCleared IS accepted, because every peer is
+honest in Phase 3. That is the baseline a Phase 4 insider would attack ("E6 is clear") and
+the corroboration rule is meant to defend (Phases 4 and 5 are not started). Every verdict
+is recorded with the message ids behind it, so every belief can be traced to its sources.
 """
 from dataclasses import dataclass
 

@@ -1,6 +1,6 @@
 """The reading documents stay true to the code: every module is listed in
 docs/architecture.md, every repo path the current documents name exists, every local link
-resolves, and the README stays short. docs/history/ and the refactor records are a record
+resolves, and the README explains installation, usage and architecture. docs/history/ and the refactor records are a record
 of the past and are not checked."""
 import re
 from pathlib import Path
@@ -48,5 +48,8 @@ def test_every_local_link_resolves():
     assert not bad, "\n".join(bad)
 
 
-def test_the_readme_stays_under_100_lines():
-    assert len((REPO / "README.md").read_text(encoding="utf-8").splitlines()) < 100
+def test_readme_includes_install_run_and_architecture_examples():
+    readme = (REPO / "README.md").read_text(encoding="utf-8")
+    assert "pip install" in readme
+    assert "atal mission" in readme
+    assert re.search(r"^```mermaid\n.+?^```$", readme, re.MULTILINE | re.DOTALL)

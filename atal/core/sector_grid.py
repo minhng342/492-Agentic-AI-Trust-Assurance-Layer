@@ -4,9 +4,9 @@ Frame: the simulator's local NED frame. x_m = north, y_m = east (meters). The gr
 origin is its minimum-x, minimum-y corner.
 
 Sector ids read like a chess board on a north-up map: the letter is the column along y
-(east; A = lowest y), the number is the row along x (north; 1 = lowest x). With the deck's
+(east; A = lowest y), the number is the row along x (north; 1 = lowest x). With the full mission's
 800 x 800 m / 8 x 8 grid, A1 spans x 0-100, y 0-100, B1 is east of A1, A2 north of A1,
-and the deck's victim at (x 430, y 560) is in F5.
+and its victim at (x 430, y 560) is in F5.
 """
 from atal.core.strict import Strict
 

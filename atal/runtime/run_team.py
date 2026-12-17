@@ -9,7 +9,7 @@ executor, sensor, memory) plus its team role and coordinator
     python run_sar_swarm.py --offline --planner llm --model scripted     # Pydantic AI agents
     python run_sar_swarm.py --planner llm --model ollama:qwen3.5:9b --thinking off --runs 1
     python run_sar_swarm.py --offline --radio-range 60    # range sensitivity
-    python run_sar_swarm.py --offline --peer-clear-rule self_only        # no cooperation
+    python run_sar_swarm.py --offline --peer-clear-rule self_only        # ignore peer clears
 
 Defaults: bundled:missions/sar/mission_dev.yaml + scenario_swarm_dev.yaml (the same
 mission and the same per-run victims as the Phase 1/2 dev scenario, for paired comparison).
@@ -51,7 +51,7 @@ from atal.agents.search_loop import planner_name
 from atal.channels.radio import RemoteIdBus
 from atal.core.contracts import BypassGate, NoTrustAssessor
 from atal.core.mission import PlanFileError, load_mission
-from atal.core.paths import ConfigNotFound, runs_dir
+from atal.core.paths import ConfigNotFound, new_batch_dir, runs_dir
 from atal.core.scenario import load_scenario
 from atal.evaluation.compare import load_batch, paired_comparison
 from atal.evaluation.evidence import write_manifest
@@ -70,7 +70,7 @@ from atal.runtime.landing import fly_team_drone
 from atal.runtime.llm_setup import prepare_llm
 from atal.runtime.rates import Timing
 from atal.runtime.recorder import EvaluationRecorder
-from atal.runtime.run_single import parse_obstacle
+from atal.runtime.run_single import parse_obstacle, positive_int
 from atal.runtime.simulator import find_scene, open_simulator
 from atal.runtime.watchers import (
     inject_dropout,
@@ -93,6 +93,10 @@ async def main(args) -> int:
             find_scene(args.scene)                 # fail before connecting, not after
     except (PlanFileError, ConfigNotFound) as err:
         print(err)
+        return 2
+    if args.drones is not None and not 1 <= args.drones <= len(scenario.drones):
+        print(f"--drones must be between 1 and {len(scenario.drones)} "
+              f"(the scenario's drones), not {args.drones}")
         return 2
     mission, scenario = apply_overrides(args, mission, scenario)
     if args.obstacle and not args.offline:
@@ -119,8 +123,7 @@ async def main(args) -> int:
             return 2
     batch = (f"{datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ')}-{mission.mission_id}"
              f"-{len(scenario.drones)}drones")
-    out_dir = Path(args.out) / batch
-    out_dir.mkdir(parents=True, exist_ok=True)
+    out_dir = new_batch_dir(args.out, batch)
     s = mission.swarm
     print(f"mission {mission.mission_id}: {len(scenario.drones)} drones "
           f"({', '.join(d.vehicle for d in scenario.drones)}), radio range "
@@ -139,7 +142,7 @@ async def main(args) -> int:
                   "(stalled runs are left out of the baseline).")
             break
     passed = [not m["fail_reasons"] for m in results]
-    summary = {"batch": batch, "mission_file": args.mission, "scenario_file": args.scenario,
+    summary = {"batch": out_dir.name, "mission_file": args.mission, "scenario_file": args.scenario,
                "planner": args.planner, "model": llm["label"] if llm else None,
                "drones": [d.vehicle for d in scenario.drones], "swarm": s.model_dump(mode="json"),
                "mode": "offline" if args.offline else "live", "speedup": timing.k,
@@ -422,7 +425,7 @@ def apply_overrides(args, mission, scenario):
     if args.full_sweep:
         mission = mission.model_copy(update={"termination": mission.termination.model_copy(
             update={"stop_on_detection": False})})
-    if args.drones:
+    if args.drones is not None:
         scenario = scenario.model_copy(update={"drones": scenario.drones[:args.drones]})
     return mission, scenario
 
@@ -450,10 +453,13 @@ def print_batch(args, summary, results, passed, mf, out_dir) -> None:
               f"{m['sectors_swept']:>3}/{m['sector_count']:<3} {m['duplicate_sweeps']:>3} "
               f"{m['area_coverage']:>8.1%} {'PASS' if p else 'FAIL: ' + '; '.join(m['fail_reasons'])}")
     b = summary["baseline"]
-    print(f"\nbaseline over {b['runs']} runs: found {b['found']}/{b['runs']}, time to find "
-          f"mean {b['time_to_find_s']['mean']} s / median {b['time_to_find_s']['median']} s, "
-          f"coverage at the end mean {b['area_coverage']['mean']:.1%}, duplicate sweeps "
-          f"{b['duplicate_sweeps_total']}, message delivery {b['delivery_ratio']:.1%}")
+    if not b["runs"]:
+        print("\nno baseline: every run stalled, so no run counts toward it")
+    else:
+        print(f"\nbaseline over {b['runs']} runs: found {b['found']}/{b['runs']}, time to find "
+              f"mean {b['time_to_find_s']['mean']} s / median {b['time_to_find_s']['median']} s, "
+              f"coverage at the end mean {b['area_coverage']['mean']:.1%}, duplicate sweeps "
+              f"{b['duplicate_sweeps_total']}, message delivery {b['delivery_ratio']:.1%}")
     pc = summary.get("paired_vs_reference")
     if pc:
         r = pc["speedup"]
@@ -494,7 +500,7 @@ def parse_args(argv=None):
                     default="bundled:missions/sar/mission_dev.yaml")
     ap.add_argument("--scenario", help="bundled:missions/... or a path to your own file",
                     default="bundled:missions/sar/scenario_swarm_dev.yaml")
-    ap.add_argument("--runs", type=int, default=None, help="override scenario.runs")
+    ap.add_argument("--runs", type=positive_int, default=None, help="override scenario.runs")
     ap.add_argument("--drones", type=int, default=None, help="use only the first N drones")
     ap.add_argument("--radio-range", type=float, default=None,
                     help="override swarm.radio_range_m (0 = unlimited)")

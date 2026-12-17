@@ -1,7 +1,6 @@
 """
 Boustrophedon ("ox-turning") sweep of one sector: parallel lanes along y (east), stepped
-along x (north), flown in alternating directions, as in the Voronoi coverage baseline of
-the reference paper (deck slide 11). Lanes run the same way as the serpentine sector
+along x (north), flown in alternating directions. Lanes run the same way as the serpentine sector
 order (east-west), so with an odd pass count a sweep ends next to the following sector.
 
     path = sweep_path(mission, "F5", from_xy=(x, y))

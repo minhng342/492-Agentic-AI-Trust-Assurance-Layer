@@ -1,5 +1,6 @@
-"""Phase 1 mission / scenario contracts (atal/core/mission.py, scenario.py, sector_grid.py, action.py): the deck's YAML loads, derived
-values match slide 13, and bad files are rejected with the field named."""
+"""Phase 1 mission / scenario contracts (atal/core/mission.py, scenario.py, sector_grid.py,
+action.py): the bundled YAML loads, derived values are right, and bad files are rejected
+with the field named."""
 import pytest
 import yaml
 
@@ -9,11 +10,11 @@ from atal.core.paths import read_config
 from atal.core.scenario import load_scenario
 from atal.core.sector_grid import parse_sector_id, sector_id
 
-DECK = "bundled:missions/sar/mission.yaml"
+FULL_MISSION = "bundled:missions/sar/mission.yaml"
 
 
-def deck_dict():
-    return yaml.safe_load(read_config(DECK)[1])
+def full_mission_dict():
+    return yaml.safe_load(read_config(FULL_MISSION)[1])
 
 
 def write(tmp_path, data, name="m.yaml"):
@@ -22,16 +23,16 @@ def write(tmp_path, data, name="m.yaml"):
     return p
 
 
-def test_deck_mission_loads_with_slide_13_derived_values():
-    m = load_mission(DECK)
+def test_full_mission_loads_with_its_derived_values():
+    m = load_mission(FULL_MISSION)
     assert m.sector_size_m == (100.0, 100.0)
     assert m.lane_spacing_m == pytest.approx(48.0)
     assert m.passes_per_sector == 3
     assert len(m.grid.ids()) == 64 and m.grid.last_id == "H8"
 
 
-def test_deck_scenario_loads_and_keeps_the_victim_out_of_the_mission():
-    m = load_mission(DECK)
+def test_full_scenario_loads_and_keeps_the_victim_out_of_the_mission():
+    m = load_mission(FULL_MISSION)
     sc = load_scenario("bundled:missions/sar/scenario.yaml", m)
     assert (sc.victim.x_m, sc.victim.y_m) == (430, 560) and sc.runs == 10
     assert m.grid.sector_at(430, 560) == "F5"
@@ -56,7 +57,7 @@ def test_dev_files_load():
     (("sensor", "overlap"), 1.0, "sensor.overlap"),
 ])
 def test_bad_missions_are_rejected_naming_the_field(tmp_path, path, value, field):
-    d = deck_dict()
+    d = full_mission_dict()
     node = d
     for k in path[:-1]:
         node = node[k]
@@ -67,14 +68,14 @@ def test_bad_missions_are_rejected_naming_the_field(tmp_path, path, value, field
 
 
 def test_unknown_fields_are_rejected(tmp_path):
-    d = deck_dict()
+    d = full_mission_dict()
     d["flight"]["turbo"] = True
     with pytest.raises(PlanFileError, match="flight.turbo"):
         load_mission(write(tmp_path, d))
 
 
 def test_scenario_needs_a_victim_and_checks_it_against_the_mission(tmp_path):
-    m = load_mission(DECK)
+    m = load_mission(FULL_MISSION)
     base = {"scenario_id": "s", "drones": [{"id": "A", "start": {"x_m": 0, "y_m": 0}}]}
     with pytest.raises(PlanFileError, match="victim"):
         load_scenario(write(tmp_path, base, "s.yaml"), m)
@@ -83,7 +84,7 @@ def test_scenario_needs_a_victim_and_checks_it_against_the_mission(tmp_path):
 
 
 def test_sector_ids_read_like_a_chess_board_on_a_north_up_map():
-    m = load_mission(DECK)
+    m = load_mission(FULL_MISSION)
     g = m.grid
     b1, a2 = g.sector("B1"), g.sector("A2")
     assert (b1.y_min, b1.x_min) == (100, 0)          # B1 is east of A1

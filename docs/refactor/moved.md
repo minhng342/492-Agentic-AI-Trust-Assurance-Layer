@@ -1,7 +1,11 @@
 # Where every file went
 
 Step 3 of the restructuring moved every file without changing what it does. The current
-code is in `atal/`; code from before the search and rescue work is in `legacy/`.
+code is in `atal/`; code from before the search and rescue work is in `legacy/`. This page
+is a record of that move. The commands that work today are in
+[../commands.md](../commands.md); two changes came later: Sam's prototype now runs as
+`python -m legacy.demos.search_and_rescue_stack`, and the mission types are imported with
+`from atal.core.mission import Mission`.
 
 ## Commands
 

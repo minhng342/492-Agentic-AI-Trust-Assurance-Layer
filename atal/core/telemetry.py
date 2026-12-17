@@ -10,7 +10,7 @@ Frames and units
 - NED: x = north, y = east, z = down (meters). Positive z / down-velocity
   means descending.
 - SI units throughout (m, m/s, m/s^2, rad/s). Convert to ft/kt only at the
-  presentation layer (e.g. agent/telemetry_formatter.py).
+  presentation layer.
 
 Heading vs. track
 - heading_deg: where the nose points (yaw from the orientation quaternion).

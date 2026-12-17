@@ -120,7 +120,7 @@ def test_real_executor_events_reach_the_file(tmp_path):
     so corrections were missing from the run log. Uses the real executor + recorder."""
     import asyncio
 
-    from atal.flight.executor import ExecutorConfig, ProjectAirSimExecutor
+    from atal.flight.executor import ProjectAirSimExecutor
     from tests.flight.test_executor import FAST, FakeAdapter, FakeDrone, FakeWorld, move
     world = FakeWorld()
     drone = FakeDrone(world)
@@ -150,3 +150,10 @@ def test_summary_survives_events_whose_result_field_is_plain_text(tmp_path):
     rec.close("pass")
     text = summarize(rec.path)
     assert "move_to_position" in text and "succeeded 9.4s" in text
+
+
+def test_git_status_parsing_keeps_the_first_path_whole():
+    from atal.evaluation.evidence import status_lines, status_paths
+    porcelain = " M atal/env.py\nM  docs/setup.md\n?? notes.txt\n"
+    assert status_paths(porcelain) == ["atal/env.py", "docs/setup.md", "notes.txt"]
+    assert status_lines(porcelain)[0] == " M atal/env.py"

@@ -586,3 +586,27 @@ def test_missing_timestamps_and_stale_poses_are_not_measurements(tmp_path):
     pr = s["pairs"]["Drone1-Drone2"]
     assert s["samples_without_time"] == 1 and pr["airborne"] == 0 and pr["stale"] >= 1
     assert not s["measured"]
+
+
+@pytest.mark.parametrize("runs", ["0", "-1", "two"])
+def test_swarm_run_count_must_be_a_whole_number_of_at_least_one(runs):
+    with pytest.raises(SystemExit):
+        parse_args(["--offline", "--runs", runs])
+    assert parse_args(["--offline", "--runs", "3"]).runs == 3
+
+
+def test_a_batch_where_every_run_stalled_prints_no_baseline(capsys, tmp_path):
+    from atal.evaluation.swarm_metrics import batch_baseline
+    from atal.runtime.run_team import print_batch
+    mf = {"git": {"commit_short": "abc1234", "dirty": False},
+          "counts": {"attempted": 1, "valid": 0, "stalled": 1, "passed": 0}}
+    print_batch(parse_args(["--offline"]), {"baseline": batch_baseline([])}, [], [False],
+                mf, tmp_path)
+    out = capsys.readouterr().out
+    assert "no baseline" in out and "RESULT: FAIL" in out
+
+
+@pytest.mark.parametrize("count", ["0", "-1", "4"])
+def test_a_drone_count_outside_the_scenario_is_refused(count, capsys):
+    assert asyncio.run(main(parse_args(["--offline", "--drones", count]))) == 2
+    assert "--drones must be between 1 and 3" in capsys.readouterr().out

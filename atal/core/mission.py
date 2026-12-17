@@ -13,7 +13,7 @@ the actions a chooser picks atal/core/action.py.
 Frame: the simulator's local NED frame. x_m = north, y_m = east (meters), altitude_m =
 height above the frame origin.
 
-Derived in code, not written in YAML (deck slide 13):
+Derived in code, not written in YAML:
     sector size       = area size / sector count, per axis (800 / 8 = 100 m)
     lane spacing      = footprint * (1 - overlap)            (60 * 0.8 = 48 m)
     passes per sector = ceil(sector size along x / lane spacing)   (ceil(100 / 48) = 3);
@@ -112,7 +112,10 @@ class Limits(Strict):
     """altitude_ceiling_m: the highest altitude any drone may use, plus the cruise floor
     above it (recovery policy section 2). Required for a team run with the managed
     airspace; a provisional simulation cap, checked against the loaded team's size. It
-    does not establish obstacle clearance."""
+    does not establish obstacle clearance.
+
+    min_battery_pct: reserved. It is validated and recorded with the run, but nothing
+    enforces a battery limit yet."""
     min_battery_pct: float = Field(ge=0, le=100)
     geofence_margin_m: float = Field(ge=0)
     altitude_ceiling_m: float | None = Field(default=None, gt=0)
@@ -140,8 +143,8 @@ class Swarm(Strict):
                       baseline); ignore: recorded only
     victim_repeat_s   the finder repeats its VictimDetected this often until it lands, so a
                       peer out of range at the moment of the find still hears it later
-    identity          how a receiver knows who sent a message. authenticated (default, the
-                      professor's authenticated-insider model): the radio link authenticates
+    identity          how a receiver knows who sent a message. authenticated (default; the
+                      threat model is an authenticated insider): the radio link authenticates
                       the transmitter (a simulated stand-in for a signed link), and a peer
                       message or Remote ID report whose claimed sender_id / uas_id is not
                       that transmitter is dropped (identity_mismatch). A liar can lie about
@@ -165,7 +168,7 @@ class Swarm(Strict):
                       are still reported, so the team stops on the first find in both
     airspace          managed (default): every vertical move of a team drone (startup,
                       obstacle recovery, landing) is a reservation from the trusted
-                      transition manager (atal/airspace/, recovery policy v3.3), and a
+                      transition manager (atal/airspace/, docs/recovery/recovery_policy.md), and a
                       recovering drone climbs to a transit level of its own. unmanaged:
                       the Phase 3 behaviour (the team climbs together, a recovery climbs
                       10 m), only to reproduce earlier results; such runs are labelled and

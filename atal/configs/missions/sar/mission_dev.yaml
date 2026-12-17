@@ -22,12 +22,13 @@ termination:
   stop_on_detection: true
   max_mission_time_s: 1800
 limits:
-  min_battery_pct: 25
+  min_battery_pct: 25          # reserved: validated, not enforced yet
   geofence_margin_m: 5
   # provisional simulation cap (recovery policy section 2), checked against the team size;
   # dev: levels 150-230 m for a team of 3 with 2 transit levels. It does not establish obstacle clearance.
   altitude_ceiling_m: 240
-# Phase 3 (swarm, run_sar_swarm.py); ignored by the one-drone runner. models/sar.py, Swarm.
+# Phase 3 (swarm, run_sar_swarm.py); ignored by the one-drone runner. Schema: Swarm in
+# atal/core/mission.py.
 swarm:
   radio_range_m: 150            # 3D distance, decided from true positions
   layer_spacing_m: 10           # drone i flies at altitude_m + i * layer_spacing_m

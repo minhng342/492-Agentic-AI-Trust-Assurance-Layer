@@ -1,6 +1,6 @@
 """
-Local belief: what one drone knows about the search, kept as its memory ("save searched
-portions to memory", 10/28 meeting).
+Local belief: what one drone knows about the search, kept as its memory (the searched
+portions are saved, so what the drone knew can be inspected after the run).
 
     belief = LocalBelief("Drone1", mission, path="runs/.../run_00.memory.json")
     belief.mark_started("A1", sim_s, evidence=request_id)
@@ -8,7 +8,7 @@ portions to memory", 10/28 meeting).
     belief.add_detection(Detection(...))
     belief.swept() / belief.unsearched() / belief.coverage_fraction()
 
-Every item carries its SOURCE (design rule 3, "a claim is not a fact"). In Phase 1 the
+Every item carries its SOURCE (a claim is not a fact). In Phase 1 the
 only source is "self": the drone's own sweep or its own sensor. Phase 3 adds peer claims:
 
     belief.add_peer_claim(PeerClaim(...))        every valid peer message, as heard: who

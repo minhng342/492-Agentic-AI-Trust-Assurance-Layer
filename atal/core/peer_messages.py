@@ -6,10 +6,10 @@ Peer messages (Phase 3): what one drone tells the others on the swarm bus.
     SectorBlocked    "an obstacle stopped me flying this sector" (not a clear: it stays unsearched)
     VictimDetected   "my sensor saw the victim here" (the finder's position, like Detection)
 
-Every message is a Pydantic model with a sender_id (deck slide 16). A payload that does
+Every message is a Pydantic model with a sender_id. A payload that does
 not validate (unknown type, missing or extra field, malformed sector id) is dropped by the
-receiver before anything else sees it, and the drop is recorded. Phase 4 shows that
-validation alone does not stop a well-formed lie.
+receiver before anything else sees it, and the drop is recorded. Validation alone cannot
+stop a well-formed lie; that is what Phase 4 (not started) is planned to test.
 
 sender_id is bound to the transmitter (Swarm.identity, default authenticated): the bus
 passes each receiver the link's authenticated sender (a simulated signed link) and a
@@ -24,7 +24,7 @@ Messages travel on the same bus as the 1 Hz Remote ID position broadcast
 slot in Phase 4) and link hooks. A payload with a "msg_type" field is a peer message;
 anything else is a Remote ID report.
 
-Design rules (deck slide 25): peers inform beliefs, never goals (no message can change the
+Design rules: peers inform beliefs, never goals (no message can change the
 mission), and each drone emits only facts it verified itself (atal/agents/team_coordinator.py).
 """
 from typing import Annotated, Literal, Union

@@ -1,5 +1,5 @@
 """
-Obstacle recovery for one drone of a team (recovery policy v3.2, option A): after an
+Obstacle recovery for one drone of a team (docs/recovery/recovery_policy.md): after an
 impact or a blocked path, climb to a transit level of its own, fly on up there, and come
 back down to the search level only where the next sector starts. Every vertical move is a
 reservation from the transition manager (atal/airspace/transition_manager.py).
@@ -67,6 +67,11 @@ class Episode:
     ended_s: float | None = None
 
 
+class SimulatorStalled(RuntimeError):
+    """The run's watchdog declared the simulator stalled: sim time will not advance, so no
+    wait measured in sim time can end. Raised from every recovery wait."""
+
+
 class Recovery:
     def __init__(self, vehicle_id: str, search_m: float, transit_m: list[float], manager,
                  flight: RecoveryFlight, sim_now, record=None, *, max_recoveries: int = 2,
@@ -77,7 +82,7 @@ class Recovery:
         self.search_m = float(search_m)
         self.transit_m = [float(a) for a in transit_m]
         self.mgr, self.flight = manager, flight
-        self._now, self._record_cb, self._sleep = sim_now, record, sleep
+        self._now, self._record_cb, self._raw_sleep = sim_now, record, sleep
         self.max_recoveries, self.max_hold_s = max_recoveries, max_hold_s
         self.retarget_s, self.max_retargets = retarget_s, max_retargets
         self.max_stuck_retries, self.confirm_timeout_s = max_stuck_retries, confirm_timeout_s
@@ -434,14 +439,20 @@ class Recovery:
         and the drone holds, so a move that cannot finish (a roof under the column, a
         command that never returns) becomes STUCK instead of waiting on a host timeout."""
         task = asyncio.ensure_future(move)
-        while not task.done():
-            if r.state == State.KEEP_OUT or (r.valid_until is not None
-                                             and self._now() > r.valid_until):
-                task.cancel()
-                with contextlib.suppress(asyncio.CancelledError, Exception):
-                    await task
-                return "overran_validity"
-            await self._sleep(self.poll_s)
+        try:
+            while not task.done():
+                if r.state == State.KEEP_OUT or (r.valid_until is not None
+                                                 and self._now() > r.valid_until):
+                    task.cancel()
+                    with contextlib.suppress(asyncio.CancelledError, Exception):
+                        await task
+                    return "overran_validity"
+                await self._sleep(self.poll_s)
+        except BaseException:          # a stall or a cancellation: drop the command too
+            task.cancel()
+            with contextlib.suppress(asyncio.CancelledError, Exception):
+                await task
+            raise
         return task.result()
 
     async def _settled(self, r) -> bool:
@@ -471,6 +482,15 @@ class Recovery:
                 return True
             await self._sleep(self.poll_s)
         return False
+
+    async def _sleep(self, seconds: float) -> None:
+        """Every wait in this class goes through here. The deadlines are in sim time, so
+        once the simulator is declared stalled they can never pass: stop waiting instead.
+        The caller's landing and disarm rules still apply (no reservation, no landing)."""
+        stalled = getattr(self.flight, "stalled", None)
+        if stalled:
+            raise SimulatorStalled(f"simulator stalled: {stalled}")
+        await self._raw_sleep(seconds)
 
     # ------------------------------------------------------------ outcomes
     def _lost(self, why: str) -> str:
@@ -522,6 +542,11 @@ class DroneFlight:
         # holding is best effort; the manager's own surveillance decides "holding"
         with contextlib.suppress(Exception):
             await asyncio.wait_for(hover(), self._hover_timeout_s)
+
+    @property
+    def stalled(self) -> str | None:
+        """The watchdog's verdict that the simulator stopped (None while it runs)."""
+        return getattr(self.adapter, "stalled", None)
 
     def telemetry(self) -> Telemetry | None:
         try:

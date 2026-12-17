@@ -185,7 +185,7 @@ def test_typed_actions_are_the_agent_output(mission):
     assert ReturnHome(reason="r").to_proposed("D").action_type == ActionType.RETURN_HOME
 
 
-# ------------------------------------------------------------------ TestModel (deck slide 9)
+# ------------------------------------------------------------------ TestModel
 def test_testmodel_plumbing_no_invalid_action_reaches_the_simulator(tmp_path):
     """TestModel answers with schema-shaped nonsense (sector "a"): the action schema refuses
     every answer (sector id pattern), the planner falls back each time, and the mission still

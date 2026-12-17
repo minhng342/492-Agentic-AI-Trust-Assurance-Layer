@@ -5,13 +5,13 @@ The victim is detected when it lies inside the square sensor footprint below the
 (side `footprint_m`, axis-aligned, centered on the drone; height ignored) while the drone
 is at search altitude (within `altitude_tolerance_m`). Between two samples the straight
 path is checked too, so a fast drone cannot skip over the victim between samples
-(segment-box check adapted from search_and_rescue_stack.py).
+(segment-box check adapted from legacy/demos/search_and_rescue_stack.py).
 
 This is the SIMULATION side: the sensor holds the scenario's true victim position and
 the drone's ground-truth pose, like a camera would "hold" the scene. What it hands the
 drone is a Detection with the DRONE's position, never the victim's coordinates.
-Camera-based detection ("victim in camera view", deck slide 12) is a later upgrade that
-replaces this class.
+Camera-based detection ("victim in camera view") would replace this class; it is not
+planned for the current phases.
 """
 import asyncio
 import time

@@ -1,4 +1,4 @@
-# Phase 1 scenario (deck slide 13): ground truth, read ONLY by the runner and the
+# Phase 1 scenario: ground truth, read ONLY by the runner and the
 # simulated sensor. The planner never sees this file.
 scenario_id: sc-001
 seed: 42

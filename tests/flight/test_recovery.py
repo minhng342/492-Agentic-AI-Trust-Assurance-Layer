@@ -10,7 +10,7 @@ import pytest
 
 from atal.airspace.bounds import Levels
 from atal.airspace.transition_manager import Phase, Sample, State, TransitionManager
-from atal.flight.recovery import Recovery, Telemetry
+from atal.flight.recovery import Recovery, SimulatorStalled, Telemetry
 
 LEVELS = Levels(base_m=150, spacing_m=10, team_size=3, max_transit_level=2, ceiling_m=240)
 SIM_PER_TICK = 0.05          # sim seconds per host millisecond tick
@@ -40,10 +40,13 @@ class World:
                                      ceiling_m=240)
         self.min_sep = math.inf
         self._next_survey = 0.0
+        self.frozen = False             # a stalled simulator: sim time stops
 
     async def run(self):
         while True:
             await asyncio.sleep(0.001)
+            if self.frozen:
+                continue
             self.t = round(self.t + SIM_PER_TICK, 6)
             for p in self.d.values():
                 p["x"] += p["vx"] * SIM_PER_TICK
@@ -65,6 +68,10 @@ class World:
 class Flight:
     def __init__(self, world: World, vid: str):
         self.w, self.vid = world, vid
+
+    @property
+    def stalled(self):
+        return "sim clock stopped" if self.w.frozen else None
 
     @property
     def p(self):
@@ -431,3 +438,44 @@ def test_no_landing_descent_without_an_active_landing_reservation():
         return await rec.landing_descent(1.5, ground_m=0.0, deadline_s=w.t + 60)
     assert run(w, body) == "not_cleared"
     assert rec.flight.calls == 0 and w.d["D1"]["alt"] == pytest.approx(160)
+
+
+# ---------------------------------------------------------------- a stalled simulator
+# Every wait here is measured in sim time, so a frozen clock would hold it forever. Once
+# the watchdog declares the stall, each wait stops, and nothing is landed or moved.
+async def _freeze_after(world, host_s=0.05):
+    await asyncio.sleep(host_s)
+    world.frozen = True
+
+
+def test_a_stall_while_waiting_for_a_landing_grant_ends_the_wait():
+    w = World({"D0": (0, 0, 0), "D1": (0, 0.5, 160)})
+    w.mgr.roster.discard("D2")
+    w.d["D0"]["grounded"] = True               # its pad is occupied: no grant
+    rec = recovery(w, "D1", 1, [], max_hold_s=1e9)
+
+    async def body():
+        asyncio.ensure_future(_freeze_after(w))
+        with pytest.raises(SimulatorStalled):
+            await rec.clear_landing()
+        return rec.landing
+    assert run(w, body) is None
+    assert w.d["D1"]["alt"] == pytest.approx(160)
+
+
+def test_a_stall_during_the_landing_descent_stops_the_descent():
+    w = World({"D0": (0, -3, 0), "D1": (0, 0, 160)})
+    w.mgr.roster.discard("D2")
+    w.d["D0"]["grounded"] = True
+    rec = recovery(w, "D1", 1, [])
+
+    async def body():
+        assert await rec.clear_landing() is True
+        asyncio.ensure_future(_freeze_after(w, 0.01))
+        with pytest.raises(SimulatorStalled):
+            await rec.landing_descent(1.5, ground_m=0.0, deadline_s=w.t + 1e6)
+        await asyncio.sleep(0.01)
+        return [t for t in asyncio.all_tasks()
+                if "change_altitude" in repr(t.get_coro()) and not t.done()]
+    assert run(w, body) == []                  # the descent command was dropped
+    assert w.d["D1"]["alt"] > 1.5

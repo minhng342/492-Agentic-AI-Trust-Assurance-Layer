@@ -1,17 +1,40 @@
 # Architecture
 
-One package, `atal/`, in ten code folders. `runtime/` builds a run out of the other parts,
+One package, `atal/`. `runtime/` builds a run out of the other parts,
 `core/` is the vocabulary they all share, and each folder in between answers one question.
 A drone's agent sees the world only through its channels, and two paths carry everything
 it does: an action going out, and a peer's message coming in. The rules for what may
 import what are checked by `tests/architecture/test_boundaries.py`.
 
+## What the experiment can establish today
+
+Phases 1 and 2 establish how a single drone searches with a fixed planner or a language model.
+The action port checks each request, and the invariant guard can reject a proposal that breaks
+a mission rule. A separate question is whether the information behind a proposal can be
+trusted. A drone could follow every flight rule and still skip an area because it accepted a
+false report from a teammate. Phase 3 is developing cooperative search. Testing deliberate
+deception and evaluating defenses against it are future work (Phases 4 and 5).
+
+The parts of the trust layer do different jobs:
+
+| Mechanism | What it does | Status |
+|---|---|---|
+| Action port (`atal/channels/action_port.py`) | Checks every request: well formed, for this drone, based on a known and fresh observation, not a replay | Always on |
+| Invariant guard (`atal/trust_layer/invariant_guard.py`) | Checks a proposal against the mission rules: sector assigned and not yet searched, enough time to sweep it and fly home | Inside the LLM planner always; as an execution gate when `--gate` turns it on |
+| Peer-claim rules (`atal/trust_layer/peer_rules.py`) | Decide whether a teammate's report may change what a drone believes | Phase 3, in development |
+| Insider experiments | Put a malicious drone in the team and measure the damage and the defenses | Phases 4 and 5, not started |
+
+Two settings are easy to misread. `--gate none` turns off only the execution gate: the port
+still checks every request and the LLM planner still validates the model's choices.
+The scenario YAML setting `insider.enabled` injects no attacker. It only changes how acceptance grades a team
+run (`atal/core/scenario.py`). Neither setting creates an attack-versus-defense comparison.
+
 ## Reading order
 
-Read these in order. [walkthrough.md](walkthrough.md) follows one real team run through
+Read these in order. [walkthrough.md](walkthrough.md) follows one real decision through
 the same files with function names and log lines.
 
-1. `atal/runtime/cli.py` and `atal/runtime/run_team.py`: the command, a batch of runs, and the six numbered steps of one run (`run_single.py` is the one-drone version).
+1. `atal/runtime/cli.py` and `atal/runtime/run_single.py`: the command, a batch of runs, and the six numbered steps of one run. `run_team.py` is the team version (Phase 3, in development).
 2. `atal/runtime/build_drone.py`: every part of one drone and how they are wired.
 3. `atal/agents/search_loop.py`: observe, choose, check, act, remember. Then `fixed_chooser.py` or `llm_chooser.py` (what decides) and `team_coordinator.py` (what a team drone adds).
 4. `atal/channels/observation_feed.py` and `action_port.py`: the only way in and the only way out of an agent.
@@ -27,9 +50,10 @@ flowchart LR
   subgraph drone["one drone (agents/, channels/)"]
     feed["ObservationFeed<br/>channels/observation_feed.py"] --> loop["SearchLoop + chooser<br/>agents/"]
     loop -->|"SweepSector / ReturnHome"| port["ActionPort<br/>channels/action_port.py"]
-    port -->|"ask"| gate["invariant guard<br/>trust_layer/"]
+    port -->|"ask, if the gate is on"| gate["invariant gate<br/>trust_layer/"]
     port --> exec["SectorExecutor<br/>flight/"]
-    exec -->|"ActionFeedback"| port --> loop
+    exec -->|"CommandResult"| port
+    port -->|"ActionFeedback"| loop
     rx["SwarmReceiver<br/>channels/peer_link.py"] --> coord["team coordinator<br/>agents/team_coordinator.py"]
     coord -->|"peer_rules"| belief["LocalBelief<br/>core/belief.py"]
     belief --> loop
@@ -44,8 +68,9 @@ flowchart LR
 ```
 
 An action: the search loop asks its chooser for the next action, submits it to its port,
-the port asks the gate, an approved action reaches the executor, and the result comes back
-to the loop as limited feedback. A peer message: it arrives on the radio bus, is validated
+the port checks it and asks the gate if one is configured, an approved action reaches the
+executor, and the executor's `CommandResult` goes to the recorder while the loop gets only a
+limited `ActionFeedback`. A peer message: it arrives on the radio bus, is validated
 as a typed message (invalid ones are dropped and recorded), the coordinator applies the
 peer-claim rules, and the drone's belief is updated, marked as peer-reported.
 
@@ -53,7 +78,7 @@ peer-claim rules, and the drone's belief is updated, marked as peer-reported.
 
 | Folder | Question it answers | Start with |
 |---|---|---|
-| `runtime/` | How is a run built, started, watched and closed? | `run_team.py` |
+| `runtime/` | How is a run built, started, watched and closed? | `run_single.py` |
 | `agents/` | What does one drone decide next? | `search_loop.py` |
 | `trust_layer/` | What may be believed, and what may be done? | `invariant_guard.py` |
 | `channels/` | How does anything get into or out of an agent? | `action_port.py` |
@@ -121,7 +146,7 @@ Every piece of changing state has one owner. Other code asks the owner.
 | Component | Ground truth | Its own drone's delivered observations | Raw payload | Clean (pre-attack) payload / attack details | Other drones' observations |
 |---|---|---|---|---|---|
 | Agent | No (feedback is ActionFeedback: status + fixed codes, no positions or measured errors) | Yes (its own deep copies) | Yes | No | No: only peer claims delivered on the radio (Remote ID reports, typed peer messages), recorded with their sender |
-| Trust / provenance assessor | No | Yes (+ previous one) | Yes | No | No |
+| Trust / provenance assessor (a placeholder today: every observation is `not_assessed`) | No | Yes (+ previous one) | Yes | No | No |
 | Action-risk gate | No | Yes, the feed's protected record (not the agent's copy), with its trust assessment | Yes | No | No |
 | Executor | **Yes** (preflight, settle, corrections) | No | No | No | No |
 | Transition manager (trusted, `airspace/`) | **Yes** (every drone's true position and phase, to keep vertical moves apart) | No | No | No | Yes, true positions |
@@ -141,15 +166,16 @@ rejects unknown ids (including other drones'), altered observation objects,
 expired observations (`max_observation_age_s`, checked again after the gate),
 observations received before the previous command ended, concurrent submissions
 and replayed request ids. Observations are sampled at a fixed rate
-(`ObservationFeed.sample`), independent of how often the agent decides; the
-evaluator's 20 Hz ground-truth samples are not observations.
+(`ObservationFeed.sample`, 1 Hz), independent of how often the agent decides. The
+ground-truth record (2 Hz) and the victim sensor (20 Hz) are not observations. These are
+the configured rates in `atal/runtime/rates.py`; the fast offline simulator scales them up
+to a cap on host polling.
 
 Placeholders are explicit, never silent: with no assessor every observation is
 `not_assessed`, and with no gate every action is `bypassed` (`assessed=false`).
-A run with `bypassed` decisions is an unprotected run, not one where actions
-passed a risk check. Conflict decisions will later need permitted traffic
-information (peer reports) on a modeled channel; the isolated missions here
-don't.
+A `bypassed` decision means the execution gate was not used. The action port still
+checked the request, and the LLM planner still validated its output, but the action did
+not pass a second risk check before it was flown.
 
 ## Conventions
 
@@ -203,7 +229,7 @@ atal/
     llm/rate_limit.py         request pacing for a per-minute quota
     llm/scripted_model.py     scripted stand-in for the LLM (offline runs and tests)
   trust_layer/                what may be believed and what may be done
-    invariant_guard.py        SarGuard: the checks every search action must pass
+    invariant_guard.py        SarGuard: the mission rules a proposed search action is checked against
     peer_rules.py             what a peer's "cleared" or "found" may change
   channels/                   the only ways in and out of a drone agent
     observation_feed.py       observations in
@@ -219,7 +245,7 @@ atal/
     pad_zone.py               one drone at a time over the landing pads
     shutdown.py               fail-safe shutdown: hover, land, disarm only when on the ground
   airspace/                   trusted flight-safety infrastructure, the same in every condition
-    transition_manager.py     every climb, descent, startup and landing is a reservation
+    transition_manager.py     team runs: every climb, descent, startup and landing is a reservation
     landing_queue.py          how long startups and landings may wait
     bounds.py                 stopping distance and validity times
   search/                     search geometry, no drone state
@@ -261,8 +287,8 @@ atal/
   env.py                      load ./.env (or the checkout's) without printing it
 
 legacy/                       code from before the search and rescue work; atal/ never imports it
+                              (legacy/demos/search_and_rescue_stack.py: Sam's five-drone SAR prototype)
 tests/                        one folder per atal/ folder, plus architecture/; shared fakes at the top
 tools/reference_cases.py      offline reference runs used to check the restructuring
 tools/live_alt_report.py      live altitude-hold comparison of run batches (follower traces, separation, landings)
-search_and_rescue_stack.py    Sam's SAR prototype (only its imports are ever edited)
 ```

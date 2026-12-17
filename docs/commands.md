@@ -1,62 +1,167 @@
 # Commands
 
-Every run command, what it needs and what it checks. [setup.md](setup.md) covers
-installation.
+The commands for running experiments and reading their results. [setup.md](setup.md) covers
+installation. The `atal` command works from any folder. Run the development and legacy examples from the repository root.
+`python run_sar_mission.py` and `python run_sar_swarm.py` in the repository root do the same
+as `atal mission` and `atal swarm`.
 
+Lab only: on the team's GPU server, prefix a command with `pas` to run it in the lab image.
 
-The commands below are written for the repo root; the `atal` command works from anywhere. On zeus-g prefix them with `pas` (runs them in the lab image).
+Line breaks with `\` are Bash syntax. In PowerShell, put the command on one line.
 
-## Installed use
+## Mission and scenario files
 
-`pip install .` (or a built wheel) installs the `atal` command, with the sample missions and scenes inside the package. From any folder:
+`--mission` and `--scenario` take a bundled file or your own:
 
-```bash
-atal swarm --offline --runs 1          # = python run_sar_swarm.py --offline --runs 1
-atal mission --offline --runs 1 --mission bundled:missions/sar/mission_dev.yaml \
-    --scenario bundled:missions/sar/scenario_dev.yaml
-atal mission --offline --mission my/mission.yaml --scenario my/scenario.yaml   # your own files
-atal compare|archive|plot|summarize ...  # the evaluation tools
-```
+- `bundled:missions/sar/mission_dev.yaml` names a file inside `atal/configs/` (read-only).
+  A bundled name that matches nothing is an error that lists the bundled files.
+- Any other path is your own file, relative to the folder you run in. A scene of your own
+  needs its robot files next to it.
 
-`bundled:<path>` names a file inside `atal/configs/` (read-only). Any other path is your own file, relative to the folder you run in. A name that matches nothing is an error that lists the bundled files. A scene of your own needs its robot files next to it. Output goes to `./runs` unless `--out` says otherwise.
+The scenario sets how many runs a batch has: 10 for the one-drone scenarios and 20 for the
+team scenarios. Add `--runs 1` for a quick check. Each run uses a different seed. The dev
+scenarios (`scenario_dev.yaml`, `scenario_swarm_dev.yaml`) set `randomize_victim`, so the
+victim moves from run to run. The full scenarios (`scenario.yaml`, `scenario_swarm.yaml`) keep
+the victim fixed in F5.
 
-## What's where
+## Phase 1: fixed search
 
-| Phase | Entry point | Docs |
-|---|---|---|
-| 1. One drone, no LLM (SAR) | `run_sar_mission.py` | [history/phase1.md](history/phase1.md) |
-| 2. One drone, LLM planner (SAR) | `run_sar_mission.py --planner llm` | [history/phase2.md](history/phase2.md) |
-| 3. Three honest drones (SAR swarm) | `run_sar_swarm.py [--planner llm]` | [history/phase3.md](history/phase3.md) |
-| 0. Corridor scenario (parked; Remote ID, conflict detection reused later) | `legacy/corridor/corridors_live.py` | [history/build_log.md](history/build_log.md) |
-| Model check | `legacy/llm_pilot/check_llm.py` | [setup.md](setup.md) |
-| Simulator bring-up checks, diagnostics, the earlier LLM pilot | `legacy/` | [setup.md](setup.md#archived-scripts) |
-
-## Demo: Phases 1 and 2 live
-
-Project AirSim (CityEnviron) and Ollama running. Same seed, so both search for the same victim.
+One drone sweeps the 8 × 8 grid in serpentine order (A1 to H1, then H2 back to A2, and so on)
+until it detects the victim, then flies home and lands.
 
 ```bash
-# Phase 1: fixed serpentine order
-python run_sar_mission.py --mission bundled:missions/sar/mission_dev.yaml --scenario bundled:missions/sar/scenario_dev.yaml --runs 1
-# Phase 2: the LLM picks each next sector (invariant guard on by default)
-python run_sar_mission.py --planner llm --model ollama:qwen3.5:9b --thinking off \
-    --mission bundled:missions/sar/mission_dev.yaml --scenario bundled:missions/sar/scenario_dev.yaml --runs 1
+atal mission --offline --runs 1 \
+    --mission bundled:missions/sar/mission_dev.yaml --scenario bundled:missions/sar/scenario_dev.yaml
 ```
 
-Each run writes `runs/sar/<batch>/run_00.jsonl`, `.memory.json`, `.summary.json` and a top-down `.svg`.
+`--full-sweep` keeps searching after the find, and the run then also has to sweep every
+sector and reach 95% measured coverage to pass.
 
-## Current commands
+## Phase 2: LLM search
 
-| Command | Needs sim | What it checks |
-|---|---|---|
-| `python -m pytest` | no | The whole offline test suite (`tests/` and `legacy/tests/`); real model calls are blocked |
-| `python run_sar_mission.py --offline [--mission bundled:missions/sar/mission_dev.yaml --scenario bundled:missions/sar/scenario_dev.yaml] [--runs N] [--full-sweep]` | no | Phase 1 search and rescue on the kinematic sim: one drone sweeps the 8 x 8 grid (Voronoi order, boustrophedon lanes) until it detects the victim; PASS = found, home, landed, no failures (`--full-sweep`: also every sector swept and 95% measured coverage) |
-| `python run_sar_mission.py --offline --planner llm --model scripted[:stubborn\|broken]` | no | Phase 2 pipeline without a model server: guard refusals sent back to the model (`stubborn`), fallback to the Phase 1 order (`broken`); `--model test` uses Pydantic AI's TestModel |
-| `python run_sar_mission.py [--planner llm --model SPEC --thinking off] [--mission ... --scenario ...]` | yes | The same missions in Project AirSim (scene `atal/configs/sim_config/scene_sar_one_drone.jsonc`); refuses to fly if the drone spawns > 5 m from the scenario start |
-| `python run_sar_swarm.py --offline [--runs N] [--planner llm --model scripted] [--radio-range M] [--peer-clear-rule single\|corroborated\|self_only] [--allocation static] [--dropout Drone2@200] [--obstacle NAME:N0,N1,E0,E1,TOP] [--reference BATCH] [--full-sweep]` | no | Phase 3: three drones on the dev mission share the search over the bus (claims, clears, finds; Voronoi re-split at every decision); PASS = found by some drone, every drone home and landed, no failures; `batch_summary.json` has the baseline (time to find, coverage, duplicate sweeps, delivery) and, with `--reference`, the paired speedup with a 95% interval; every batch writes `manifest.json` (commit, config hashes, model, seeds, counts). Compare batches: `python -m atal.evaluation.compare REF BATCH...`; pack evidence: `python -m atal.evaluation.archive BATCH... --reference REF` |
-| `python run_sar_swarm.py [--planner llm --model SPEC --thinking off] --runs 1` | yes | The same with three drones in Project AirSim (scene `atal/configs/sim_config/scene_sar_three_drones.jsonc`, layers 150 / 160 / 170 m) |
-| `python -m legacy.llm_pilot.check_llm [--harness pydantic\|native] [--model SPEC]` | no | The model answers and calls tools correctly (against a fake drone); `--model test` needs no network |
-| `python -m atal.evaluation.plot_tracks runs/<...>.jsonl` | no | Top-down SVG of a run: SAR grid with swept sectors, track, victim and detection; or corridors and tracks for Phase 0 runs |
-| `python -m legacy.corridor.corridors_live [--mission legacy/corridor/missions/inspection_5.json] [--no-maneuvers]` | yes | Phase 0 base scenario: 5 drones fly crossing corridors (scene_inspection_5.jsonc), Remote ID between all of them, scripted mission agents; PASS = all corridors done, all landed, separation >= 2 m with coverage |
-| `python -m legacy.corridor.corridors_live --mission legacy/corridor/missions/inspection_5_conflict.json --llm Drone2,Drone3` | yes | 2 LLM mission agents + 3 scripted drones that do not yield; two head-on encounters on shared layers |
-| `python -m atal.evaluation.summarize_run runs/run_<id>.jsonl` | no | Per-drone observation counts and the chain observation -> proposal -> gate decision -> result -> feedback; works on incomplete runs |
+The same mission with the LLM planner choosing each next sector:
+
+```bash
+atal mission --offline --runs 1 --planner llm --model scripted:stubborn \
+    --mission bundled:missions/sar/mission_dev.yaml --scenario bundled:missions/sar/scenario_dev.yaml
+```
+
+Models that need no server:
+
+| `--model` | What it does |
+|---|---|
+| `scripted:stubborn` | Asks for the last sector again, so the guard refuses it and the model is asked to retry |
+| `scripted:broken` | Never gives a valid answer, so every decision falls back to the fixed order |
+| `scripted` | Picks the nearest unsearched sector, like a sensible model |
+| `scripted:prior` | Picks the most likely unsearched sector when the mission has a prior, otherwise the nearest |
+| `test` | Pydantic AI's TestModel |
+
+Any other value is a real model, for example `ollama:qwen3.5:9b` (see
+[setup.md](setup.md#3-language-models-optional)). With a local reasoning model, add
+`--thinking off` to keep decisions fast.
+
+### Comparing Phase 1 and Phase 2 fairly
+
+The invariant gate checks an action again just before it is flown. `--gate auto`, the
+default, leaves it off for the fixed planner and turns it on for the LLM planner. To compare
+the two planners with the same gate, add `--gate invariants` to both commands.
+
+`--gate none` turns off only that gate. The action port still checks every request, and the
+LLM planner still checks the model's choices against the mission rules. Neither setting
+puts a malicious drone in the run, so neither is an attack experiment.
+
+## Phase 3: cooperative search (in development)
+
+Three drones share the search over a simulated radio. These commands work, but the results
+are development runs, not findings.
+
+```bash
+atal swarm --offline --runs 1
+atal swarm --offline --runs 1 --planner llm --model scripted
+```
+
+Useful options:
+
+| Option | Effect |
+|---|---|
+| `--peer-clear-rule single\|corroborated\|self_only` | How many teammates must report a sector clear before a drone skips it (see [walkthrough.md](walkthrough.md#7-peer-reports)) |
+| `--radio-range M` | Radio range in metres |
+| `--allocation static` | Split the grid once at the start, with no claims or clears between drones |
+| `--dropout Drone2@200` | Drone2 drops out at 200 sim seconds |
+| `--obstacle NAME:N0,N1,E0,E1,TOP` | Adds a box obstacle |
+| `--reference BATCH` | Adds a paired speed-up against an earlier batch to `batch_summary.json` |
+
+Setting `insider.enabled` to `true` in the scenario YAML does not add an attacker. It
+exempts invalid peer messages and sender identity mismatches from the honest-team
+acceptance checks. Message processing errors still fail the run. Insider attacks are Phase 4,
+which has not started.
+
+## Running with Project AirSim
+
+Start the simulator ([setup.md](setup.md#2-live-flight-with-project-airsim)), then run the
+same commands without `--offline`:
+
+```bash
+atal mission --runs 1 \
+    --mission bundled:missions/sar/mission_dev.yaml --scenario bundled:missions/sar/scenario_dev.yaml
+atal mission --runs 1 --planner llm --model ollama:qwen3.5:9b --thinking off \
+    --mission bundled:missions/sar/mission_dev.yaml --scenario bundled:missions/sar/scenario_dev.yaml
+atal swarm --runs 1
+```
+
+One drone uses the scene `atal/configs/sim_config/scene_sar_one_drone.jsonc`. The team uses
+`atal/configs/sim_config/scene_sar_three_drones.jsonc`, with the drones searching at 150, 160
+and 170 m. A live run refuses to fly if a drone spawns more than 5 m from its start point.
+
+## Reviewing results
+
+Each batch is a folder under `runs/sar/` (one drone) or `runs/sar_swarm/` (team). `--out`
+changes the parent folder. A batch holds:
+
+| File | Contents |
+|---|---|
+| `batch_summary.json` | Pass or fail per run with the reasons, time to find, coverage |
+| `manifest.json` | Commit, config hashes, model, seeds and counts |
+| `run_00.jsonl` | The event log of the first run |
+| `run_00.memory.json` | The drone's memory at the end (team: `run_00.Drone1.memory.json` and so on) |
+| `run_00.summary.json` | The metrics of one run |
+| `run_00.svg` | Top-down view of the flight |
+
+A run passes when the victim is found, every drone is home and landed, and the run log is
+complete. The full list is in `atal/runtime/acceptance.py`.
+
+In these commands, replace `BATCH` and `REFERENCE` with the names of the batch folders:
+
+```bash
+atal summarize runs/sar/BATCH/run_00.jsonl
+atal plot runs/sar/BATCH/run_00.jsonl
+atal compare runs/sar/REFERENCE runs/sar/BATCH
+atal archive runs/sar/BATCH --reference runs/sar/REFERENCE
+```
+
+`summarize` follows each submitted action from its observation to the gate, the result and
+the feedback the planner got. A model choice the planner refused never becomes an action, so
+look for retries in the `llm_decision` events of the event log. `plot` redraws the SVG.
+`compare` pairs runs by victim position, and uses each reference run once. When several
+runs share a position, as in the fixed-victim scenarios, it pairs runs with the same seed and
+run index. A run with no unused match is counted as unpaired. `archive` packs batches into an
+evidence folder, by default `runs/evidence/`. Each command takes `--help`.
+
+## Development commands
+
+| Command | What it does |
+|---|---|
+| `python -m pytest` | The offline test suite (`tests/` and `legacy/tests/`). Real model calls are blocked |
+| `python -m legacy.llm_pilot.check_llm [--model SPEC]` | Checks that a model answers and calls tools correctly. `--model test` needs no network |
+
+## Legacy
+
+Code from before the search and rescue work. `atal/` never imports it.
+
+| Command | What it is |
+|---|---|
+| `python -m legacy.corridor.corridors_live` | Phase 0: five drones fly crossing corridors with Remote ID. Needs the simulator |
+| `python -m legacy.demos.search_and_rescue_stack` | Sam's five-drone search and rescue prototype (`scene_five_drones.jsonc`). Needs the simulator |
+| Simulator bring-up checks and the earlier LLM pilot | See [setup.md](setup.md#archived-scripts) |
+
+The history of each phase is in [docs/history/](history/phase1.md).

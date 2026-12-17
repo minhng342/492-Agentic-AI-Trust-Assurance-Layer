@@ -3,7 +3,7 @@ Search and rescue runner: one drone, N seeded runs, one command.
 Phase 1 (default): the fixed-order planner, no LLM. Phase 2 (--planner llm): an LLM picks
 each next sector (atal/agents/llm_chooser.py), checked by the invariant guard.
 
-    python run_sar_mission.py                                   # deck mission, live sim
+    python run_sar_mission.py                                   # full mission, live sim
     python run_sar_mission.py --mission bundled:missions/sar/mission_dev.yaml \\
                               --scenario bundled:missions/sar/scenario_dev.yaml   # small grid, live
     python run_sar_mission.py --offline --speedup 50            # kinematic sim, no AirSim
@@ -18,7 +18,7 @@ each next sector (atal/agents/llm_chooser.py), checked by the invariant guard.
 Logfire: with LOGFIRE_TOKEN in .env, each run, each decision and each model request is
 traced (atal/observability.py). The JSONL run log is written either way.
 
-Per drone (deck slide 12; every block is plain code):
+Per drone (every block is plain code):
     mission.yaml -> Mission (Pydantic) -> SearchLoop + FixedChooser (Voronoi cells, fixed order)
       -> SweepSector -> ActionPort -> BypassGate -> SectorExecutor (boustrophedon lanes,
          velocity PathFollower) -> simulator
@@ -38,13 +38,13 @@ Output, per batch: runs/sar/<batch>/
     run_NN.summary.json   metrics (atal/evaluation/sar_metrics.py)
     run_NN.svg            top-down plot (atal/evaluation/plot_tracks.py)
     batch_summary.json    all runs + the Phase 1 verdict
-PASS (deck slide 11, tightened after the 11/02 audit; run_failures() lists the reasons) =
+PASS (single_run_failures() in atal/runtime/acceptance.py lists the reasons) =
 the victim was detected, the search did not end in a failure, the return home reached home,
 the drone landed inside the geofence with no impact, the run log is complete and no
 background task died; with --full-sweep every sector must also be swept and the measured
 footprint coverage must reach --min-coverage (default 95%).
 
-Live: the scene (--scene, default atal/configs/scenes/scene_sar_one_drone.jsonc) must spawn the
+Live: the scene (--scene, default atal/configs/sim_config/scene_sar_one_drone.jsonc) must spawn the
 drone at the scenario's start and the area must be clear of buildings at the mission
 altitude. The runner checks the spawn against the scenario start before flying.
 """
@@ -59,7 +59,7 @@ from pathlib import Path
 from atal.agents.search_loop import planner_name
 from atal.core.contracts import BypassGate, NoTrustAssessor
 from atal.core.mission import PlanFileError, load_mission
-from atal.core.paths import ConfigNotFound, runs_dir
+from atal.core.paths import ConfigNotFound, new_batch_dir, runs_dir
 from atal.core.scenario import load_scenario
 from atal.evaluation.evidence import write_manifest
 from atal.evaluation.plot_tracks import plot_run
@@ -106,8 +106,7 @@ async def main(args) -> int:
             print(f"no model available, nothing flown: {err}")
             return 2
     batch = f"{datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ')}-{mission.mission_id}"
-    out_dir = Path(args.out) / batch
-    out_dir.mkdir(parents=True, exist_ok=True)
+    out_dir = new_batch_dir(args.out, batch)
     d = mission.derived()
     print(f"mission {mission.mission_id}: {d['sector_count']} sectors of {d['sector_size_m'][0]:g} x "
           f"{d['sector_size_m'][1]:g} m, lanes {d['lane_spacing_m']:g} m apart, "
@@ -127,7 +126,7 @@ async def main(args) -> int:
         streak = streak + 1 if p else 0
         best = max(best, streak)
     found = [m["time_to_find_s"] for m in results if m["time_to_find_s"] is not None]
-    summary = {"batch": batch, "mission_file": args.mission, "scenario_file": args.scenario,
+    summary = {"batch": out_dir.name, "mission_file": args.mission, "scenario_file": args.scenario,
                "planner": args.planner, "model": llm["label"] if llm else None,
                "mode": "offline" if args.offline else "live", "speedup": timing.k,
                "full_sweep": args.full_sweep, "min_coverage": args.min_coverage,
@@ -295,6 +294,17 @@ def print_batch(results, passed, best_streak, runs, manifest, out_dir) -> None:
           f"\nRESULT: {'PASS' if all(passed) else 'FAIL'}   ({out_dir / 'batch_summary.json'})")
 
 
+def positive_int(text: str) -> int:
+    """--runs and similar counts: a whole number of at least 1."""
+    try:
+        n = int(text)
+    except ValueError:
+        raise argparse.ArgumentTypeError(f"wants a whole number, got {text!r}")
+    if n < 1:
+        raise argparse.ArgumentTypeError(f"must be at least 1, got {n}")
+    return n
+
+
 def parse_obstacle(text: str) -> dict:
     """--obstacle NAME:N_MIN,N_MAX,E_MIN,E_MAX,TOP_M (offline kinematic sim only): an
     axis-aligned box the drone cannot fly through below TOP_M, for testing obstacle
@@ -330,7 +340,7 @@ def parse_args(argv=None):
                     default="bundled:missions/sar/mission.yaml")
     ap.add_argument("--scenario", help="bundled:missions/... or a path to your own file",
                     default="bundled:missions/sar/scenario.yaml")
-    ap.add_argument("--runs", type=int, default=None, help="override scenario.runs")
+    ap.add_argument("--runs", type=positive_int, default=None, help="override scenario.runs")
     ap.add_argument("--offline", action="store_true", help="kinematic sim instead of AirSim")
     ap.add_argument("--speedup", type=float, default=50.0, help="offline sim time / host time")
     ap.add_argument("--corner-slowdown", action="store_true",

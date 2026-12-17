@@ -4,9 +4,7 @@ import asyncio
 import json
 import math
 import os
-from dataclasses import replace
 
-import pytest
 
 os.environ.setdefault("PYDANTIC_AI_NO_BANNER", "1")
 
