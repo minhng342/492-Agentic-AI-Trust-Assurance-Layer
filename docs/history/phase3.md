@@ -1,6 +1,6 @@
 # Phase 3: three honest drones
 
-Goal (deck slide 16, roadmap rev 5): measure how well the swarm works when nobody lies.
+Goal: measure how well the swarm works when nobody lies.
 **Done when** baseline coverage and time to find are measured over at least 20 runs.
 
 Each drone is the same design as Phases 1 and 2 (feed, planner, invariant guard, action

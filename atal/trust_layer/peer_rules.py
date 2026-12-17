@@ -20,7 +20,7 @@ change what this drone believes or does? Plain Python, written by the team, neve
 Default for Phase 3: a single peer's SectorCleared IS accepted, because every peer is
 honest in Phase 3. That is the baseline a Phase 4 insider would attack ("E6 is clear") and
 the corroboration rule is meant to defend (Phases 4 and 5 are not started). Every verdict
-is recorded with the message ids behind it (design rule 4).
+is recorded with the message ids behind it, so every belief can be traced to its sources.
 """
 from dataclasses import dataclass
 

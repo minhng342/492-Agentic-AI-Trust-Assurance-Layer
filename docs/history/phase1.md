@@ -1,6 +1,6 @@
 # Phase 1: one drone, no LLM
 
-Goal (deck slide 11): prove the simulation pipeline before any AI enters. **Done when** the
+Goal: prove the simulation pipeline before any AI enters. **Done when** the
 drone sweeps every sector and detects the victim in 10 runs in a row.
 
 Everything in this phase is plain, deterministic code. Phase 2 replaces exactly one box,
