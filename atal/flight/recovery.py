@@ -1,5 +1,5 @@
 """
-Obstacle recovery for one drone of a team (recovery policy v3.2, option A): after an
+Obstacle recovery for one drone of a team (docs/recovery/recovery_policy.md): after an
 impact or a blocked path, climb to a transit level of its own, fly on up there, and come
 back down to the search level only where the next sector starts. Every vertical move is a
 reservation from the transition manager (atal/airspace/transition_manager.py).

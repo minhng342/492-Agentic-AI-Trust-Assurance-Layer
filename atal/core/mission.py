@@ -168,7 +168,7 @@ class Swarm(Strict):
                       are still reported, so the team stops on the first find in both
     airspace          managed (default): every vertical move of a team drone (startup,
                       obstacle recovery, landing) is a reservation from the trusted
-                      transition manager (atal/airspace/, recovery policy v3.3), and a
+                      transition manager (atal/airspace/, docs/recovery/recovery_policy.md), and a
                       recovering drone climbs to a transit level of its own. unmanaged:
                       the Phase 3 behaviour (the team climbs together, a recovery climbs
                       10 m), only to reproduce earlier results; such runs are labelled and
