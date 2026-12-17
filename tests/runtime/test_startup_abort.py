@@ -4,7 +4,6 @@ import asyncio
 import json
 
 from atal.runtime import run_team
-from atal.simulation.airsim import SimStalled
 
 
 def _run(tmp_path, monkeypatch, break_adapter, live_watchdog=False):
@@ -38,7 +37,7 @@ def _run(tmp_path, monkeypatch, break_adapter, live_watchdog=False):
 def test_a_simulator_stall_before_startup_ends_the_run(tmp_path, monkeypatch):
     def stall(adapter, mp):
         def no_snapshot(vehicle_id):
-            raise SimStalled("telemetry lost at startup")
+            raise RuntimeError("telemetry lost at startup")
         adapter.stalled = "telemetry lost at startup"
         mp.setattr(adapter, "get_snapshot", no_snapshot)
 
@@ -55,7 +54,7 @@ def test_a_drone_never_seen_on_its_pad_ends_the_run(tmp_path, monkeypatch):
 
         def snapshot(vehicle_id):
             if vehicle_id == first:
-                raise SimStalled("no telemetry for this drone")
+                raise RuntimeError("no telemetry for this drone")
             return real(vehicle_id)
         mp.setattr(adapter, "get_snapshot", snapshot)
 
