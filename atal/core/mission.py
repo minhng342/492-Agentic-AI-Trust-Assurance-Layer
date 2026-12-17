@@ -13,7 +13,7 @@ the actions a chooser picks atal/core/action.py.
 Frame: the simulator's local NED frame. x_m = north, y_m = east (meters), altitude_m =
 height above the frame origin.
 
-Derived in code, not written in YAML (deck slide 13):
+Derived in code, not written in YAML:
     sector size       = area size / sector count, per axis (800 / 8 = 100 m)
     lane spacing      = footprint * (1 - overlap)            (60 * 0.8 = 48 m)
     passes per sector = ceil(sector size along x / lane spacing)   (ceil(100 / 48) = 3);
@@ -140,8 +140,8 @@ class Swarm(Strict):
                       baseline); ignore: recorded only
     victim_repeat_s   the finder repeats its VictimDetected this often until it lands, so a
                       peer out of range at the moment of the find still hears it later
-    identity          how a receiver knows who sent a message. authenticated (default, the
-                      professor's authenticated-insider model): the radio link authenticates
+    identity          how a receiver knows who sent a message. authenticated (default; the
+                      threat model is an authenticated insider): the radio link authenticates
                       the transmitter (a simulated stand-in for a signed link), and a peer
                       message or Remote ID report whose claimed sender_id / uas_id is not
                       that transmitter is dropped (identity_mismatch). A liar can lie about

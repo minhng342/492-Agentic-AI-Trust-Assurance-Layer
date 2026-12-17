@@ -1,4 +1,4 @@
-# Phase 3 scenario on the deck mission (800 x 800 m): three honest drones, the deck victim
+# Phase 3 scenario on the full mission (800 x 800 m): three honest drones, the same victim
 # (F5). Pads 3 m apart at (0, 0); staging points in mission.yaml spread the team out.
 scenario_id: sc-swarm-001
 seed: 42

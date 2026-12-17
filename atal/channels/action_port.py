@@ -4,7 +4,8 @@ Per-vehicle action port: the ONLY way an agent can act.
     agent -> port.submit(action, based_on=observation_id)
           -> action, ownership, observation and freshness checks
                                             (port_rejected: never reaches gate or executor)
-          -> action-risk gate               (gate_decision; BypassGate for now)
+          -> action-risk gate               (gate_decision; the runner picks the gate:
+                                             SarInvariantGate, or BypassGate for --gate none)
           -> executor                       (command_result: full, evaluation side)
           -> ActionFeedback to the agent    (feedback: coarse, no ground truth)
 

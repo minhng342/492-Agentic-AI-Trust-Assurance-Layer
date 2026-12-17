@@ -1,6 +1,7 @@
 """
 Voronoi coverage over the sector grid: the only search algorithm in this project
-(decided 2026-10-29), following the Voronoi coverage baseline of the reference paper.
+(decided 2026-10-29): a discrete Voronoi partition of the sectors, then a fixed
+coverage order through each drone's cell.
 
     cells = voronoi_partition(grid, {"Drone1": (x, y), ...})        # who owns which sector
     order = coverage_order(grid, cells["Drone1"], start_xy, start_sector="A1")

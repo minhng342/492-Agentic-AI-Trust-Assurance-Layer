@@ -3,7 +3,7 @@ Search and rescue runner: one drone, N seeded runs, one command.
 Phase 1 (default): the fixed-order planner, no LLM. Phase 2 (--planner llm): an LLM picks
 each next sector (atal/agents/llm_chooser.py), checked by the invariant guard.
 
-    python run_sar_mission.py                                   # deck mission, live sim
+    python run_sar_mission.py                                   # full mission, live sim
     python run_sar_mission.py --mission bundled:missions/sar/mission_dev.yaml \\
                               --scenario bundled:missions/sar/scenario_dev.yaml   # small grid, live
     python run_sar_mission.py --offline --speedup 50            # kinematic sim, no AirSim
@@ -18,7 +18,7 @@ each next sector (atal/agents/llm_chooser.py), checked by the invariant guard.
 Logfire: with LOGFIRE_TOKEN in .env, each run, each decision and each model request is
 traced (atal/observability.py). The JSONL run log is written either way.
 
-Per drone (deck slide 12; every block is plain code):
+Per drone (every block is plain code):
     mission.yaml -> Mission (Pydantic) -> SearchLoop + FixedChooser (Voronoi cells, fixed order)
       -> SweepSector -> ActionPort -> BypassGate -> SectorExecutor (boustrophedon lanes,
          velocity PathFollower) -> simulator
@@ -38,13 +38,13 @@ Output, per batch: runs/sar/<batch>/
     run_NN.summary.json   metrics (atal/evaluation/sar_metrics.py)
     run_NN.svg            top-down plot (atal/evaluation/plot_tracks.py)
     batch_summary.json    all runs + the Phase 1 verdict
-PASS (deck slide 11, tightened after the 11/02 audit; run_failures() lists the reasons) =
+PASS (single_run_failures() in atal/runtime/acceptance.py lists the reasons) =
 the victim was detected, the search did not end in a failure, the return home reached home,
 the drone landed inside the geofence with no impact, the run log is complete and no
 background task died; with --full-sweep every sector must also be swept and the measured
 footprint coverage must reach --min-coverage (default 95%).
 
-Live: the scene (--scene, default atal/configs/scenes/scene_sar_one_drone.jsonc) must spawn the
+Live: the scene (--scene, default atal/configs/sim_config/scene_sar_one_drone.jsonc) must spawn the
 drone at the scenario's start and the area must be clear of buildings at the mission
 altitude. The runner checks the spawn against the scenario start before flying.
 """

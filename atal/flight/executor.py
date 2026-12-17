@@ -1,7 +1,7 @@
 """
-Deterministic command executor for Project AirSim (Pass 5).
+Deterministic command executor for Project AirSim.
 
-    ProposedAction -> [risk gate, later] -> ProjectAirSimExecutor.execute() -> adapter / drone
+    ProposedAction -> action port and gate -> ProjectAirSimExecutor.execute() -> adapter / drone
 
 Every command follows the same lifecycle:
 

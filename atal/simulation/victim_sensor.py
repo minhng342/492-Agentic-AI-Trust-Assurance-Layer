@@ -10,8 +10,8 @@ path is checked too, so a fast drone cannot skip over the victim between samples
 This is the SIMULATION side: the sensor holds the scenario's true victim position and
 the drone's ground-truth pose, like a camera would "hold" the scene. What it hands the
 drone is a Detection with the DRONE's position, never the victim's coordinates.
-Camera-based detection ("victim in camera view", deck slide 12) is a later upgrade that
-replaces this class.
+Camera-based detection ("victim in camera view") would replace this class; it is not
+planned for the current phases.
 """
 import asyncio
 import time

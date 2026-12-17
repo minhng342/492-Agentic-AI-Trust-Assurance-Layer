@@ -1,4 +1,4 @@
-# Phase 1 mission plan (deck slide 13): what the drones know at launch.
+# Phase 1 mission plan: what the drones know at launch.
 # Frame: simulator local NED. x_m = north, y_m = east, meters. The grid starts at `origin`
 # (its minimum-x, minimum-y corner). Sector ids read like a chess board on a north-up map:
 # letter = column along y (east), number = row along x (north). A1 is the origin corner,
@@ -27,15 +27,18 @@ prior:
 termination:
   stop_on_detection: true
   # A full sweep is ~19 km of track, ~80 min at 5 m/s: it does not fit in 3600 s at this
-  # speed (offline run 2026-11-02 stopped after 48 of 64 sectors; docs/phase1.md, "Run length").
+  # speed (offline run 2026-11-02 stopped after 48 of 64 sectors;
+  # docs/history/phase1.md, "Run length").
   max_mission_time_s: 3600
 limits:
   min_battery_pct: 25
   geofence_margin_m: 10
   # provisional simulation cap (recovery policy section 2), checked against the team size;
-  # deck: levels 60-140 m for a team of 3 with 2 transit levels. It does not make 60 m suitable for CityEnviron. It does not establish obstacle clearance.
+  # levels 60-140 m for a team of 3 with 2 transit levels. It does not make 60 m suitable
+  # for CityEnviron. It does not establish obstacle clearance.
   altitude_ceiling_m: 150
-# Phase 3 (swarm, run_sar_swarm.py); ignored by the one-drone runner. models/sar.py, Swarm.
+# Phase 3 (swarm, run_sar_swarm.py); ignored by the one-drone runner. Schema: Swarm in
+# atal/core/mission.py.
 swarm:
   radio_range_m: 500            # 3D distance, decided from true positions
   layer_spacing_m: 10           # drone i flies at altitude_m + i * layer_spacing_m
