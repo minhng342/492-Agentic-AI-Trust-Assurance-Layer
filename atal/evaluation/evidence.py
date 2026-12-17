@@ -5,7 +5,7 @@ Evidence manifest for a batch of runs: what exactly produced these numbers.
                    passed=..., runs_planned=N)  ->  out_dir/manifest.json (also returned)
 
 Written by the runner at the end of every batch (so the commit is the one that flew, not
-the one checked out later), and checked / packed by scripts/archive_batch.py.
+the one checked out later), and checked / packed by atal/evaluation/archive.py.
 
     git          commit, branch, dirty (uncommitted changes to tracked files at run time:
                  such a batch is not reproducible from the commit alone)
@@ -45,22 +45,42 @@ def sha256_file(path) -> str:
     return h.hexdigest()
 
 
-def _git(*cmd) -> str | None:
+def _git_raw(*cmd) -> str | None:
     try:
         r = subprocess.run(["git", *cmd], cwd=REPO_ROOT, capture_output=True, text=True,
                            timeout=10)
     except (OSError, subprocess.SubprocessError):
         return None
-    return r.stdout.strip() if r.returncode == 0 else None
+    return r.stdout if r.returncode == 0 else None
+
+
+def _git(*cmd) -> str | None:
+    out = _git_raw(*cmd)
+    return out.strip() if out is not None else None
+
+
+def status_lines(porcelain: str) -> list[str]:
+    """`git status --porcelain` output as lines. Each line is "XY path": two status
+    columns, a space, the path. The first column is often a space, so the output is
+    never stripped as a whole (that would cut the first path short)."""
+    return [line.rstrip() for line in porcelain.splitlines() if line.strip()]
+
+
+def status_paths(porcelain: str) -> list[str]:
+    """The paths in `git status --porcelain` output, without the status columns."""
+    return [line[3:] for line in status_lines(porcelain)]
 
 
 def git_state() -> dict:
+    """The manifest's view: tracked files only, since untracked files are mostly run output.
+    The run log (atal/runtime/recorder.py) also lists untracked files."""
     commit = _git("rev-parse", "HEAD")
-    status = _git("status", "--porcelain", "--untracked-files=no")
+    status = _git_raw("status", "--porcelain", "--untracked-files=no")
+    lines = status_lines(status) if status is not None else None
     return {"commit": commit, "commit_short": commit[:7] if commit else None,
             "branch": _git("rev-parse", "--abbrev-ref", "HEAD"),
-            "dirty": bool(status) if status is not None else None,
-            "changed_files": status.splitlines()[:50] if status else []}
+            "dirty": bool(lines) if lines is not None else None,
+            "changed_files": lines[:50] if lines else []}
 
 
 def _versions() -> dict:

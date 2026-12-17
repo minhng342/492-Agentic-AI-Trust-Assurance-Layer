@@ -150,3 +150,10 @@ def test_summary_survives_events_whose_result_field_is_plain_text(tmp_path):
     rec.close("pass")
     text = summarize(rec.path)
     assert "move_to_position" in text and "succeeded 9.4s" in text
+
+
+def test_git_status_parsing_keeps_the_first_path_whole():
+    from atal.evaluation.evidence import status_lines, status_paths
+    porcelain = " M atal/env.py\nM  docs/setup.md\n?? notes.txt\n"
+    assert status_paths(porcelain) == ["atal/env.py", "docs/setup.md", "notes.txt"]
+    assert status_lines(porcelain)[0] == " M atal/env.py"

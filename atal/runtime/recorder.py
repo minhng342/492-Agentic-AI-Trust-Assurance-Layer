@@ -35,15 +35,19 @@ from uuid import uuid4
 
 from atal.core.events import RUN_END, RUN_START, json_safe
 from atal.core.paths import REPO_ROOT, runs_dir
+from atal.evaluation.evidence import status_paths
 
 
 def git_info(root: Path = REPO_ROOT) -> dict:
+    """The run log's view of the checkout. Unlike the batch manifest
+    (atal/evaluation/evidence.py) it counts untracked files too: a new module that is not
+    committed yet can change a run."""
     def run(*args):
         return subprocess.run(["git", *args], cwd=root, capture_output=True, text=True,
-                              timeout=5).stdout.strip()
+                              timeout=5).stdout
     try:
-        commit = run("rev-parse", "HEAD") or None
-        dirty = [line[3:] for line in run("status", "--porcelain").splitlines() if line.strip()]
+        commit = run("rev-parse", "HEAD").strip() or None
+        dirty = status_paths(run("status", "--porcelain"))
         return {"commit": commit, "dirty": bool(dirty), "dirty_files": dirty[:50]}
     except Exception as err:
         return {"commit": None, "error": f"{type(err).__name__}: {err}"}
