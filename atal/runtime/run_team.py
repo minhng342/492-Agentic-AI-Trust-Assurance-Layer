@@ -70,7 +70,7 @@ from atal.runtime.landing import fly_team_drone
 from atal.runtime.llm_setup import prepare_llm
 from atal.runtime.rates import Timing
 from atal.runtime.recorder import EvaluationRecorder
-from atal.runtime.run_single import parse_obstacle
+from atal.runtime.run_single import parse_obstacle, positive_int
 from atal.runtime.simulator import find_scene, open_simulator
 from atal.runtime.watchers import (
     inject_dropout,
@@ -450,10 +450,13 @@ def print_batch(args, summary, results, passed, mf, out_dir) -> None:
               f"{m['sectors_swept']:>3}/{m['sector_count']:<3} {m['duplicate_sweeps']:>3} "
               f"{m['area_coverage']:>8.1%} {'PASS' if p else 'FAIL: ' + '; '.join(m['fail_reasons'])}")
     b = summary["baseline"]
-    print(f"\nbaseline over {b['runs']} runs: found {b['found']}/{b['runs']}, time to find "
-          f"mean {b['time_to_find_s']['mean']} s / median {b['time_to_find_s']['median']} s, "
-          f"coverage at the end mean {b['area_coverage']['mean']:.1%}, duplicate sweeps "
-          f"{b['duplicate_sweeps_total']}, message delivery {b['delivery_ratio']:.1%}")
+    if not b["runs"]:
+        print("\nno baseline: every run stalled, so no run counts toward it")
+    else:
+        print(f"\nbaseline over {b['runs']} runs: found {b['found']}/{b['runs']}, time to find "
+              f"mean {b['time_to_find_s']['mean']} s / median {b['time_to_find_s']['median']} s, "
+              f"coverage at the end mean {b['area_coverage']['mean']:.1%}, duplicate sweeps "
+              f"{b['duplicate_sweeps_total']}, message delivery {b['delivery_ratio']:.1%}")
     pc = summary.get("paired_vs_reference")
     if pc:
         r = pc["speedup"]
@@ -494,7 +497,7 @@ def parse_args(argv=None):
                     default="bundled:missions/sar/mission_dev.yaml")
     ap.add_argument("--scenario", help="bundled:missions/... or a path to your own file",
                     default="bundled:missions/sar/scenario_swarm_dev.yaml")
-    ap.add_argument("--runs", type=int, default=None, help="override scenario.runs")
+    ap.add_argument("--runs", type=positive_int, default=None, help="override scenario.runs")
     ap.add_argument("--drones", type=int, default=None, help="use only the first N drones")
     ap.add_argument("--radio-range", type=float, default=None,
                     help="override swarm.radio_range_m (0 = unlimited)")

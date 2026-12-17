@@ -295,6 +295,17 @@ def print_batch(results, passed, best_streak, runs, manifest, out_dir) -> None:
           f"\nRESULT: {'PASS' if all(passed) else 'FAIL'}   ({out_dir / 'batch_summary.json'})")
 
 
+def positive_int(text: str) -> int:
+    """--runs and similar counts: a whole number of at least 1."""
+    try:
+        n = int(text)
+    except ValueError:
+        raise argparse.ArgumentTypeError(f"wants a whole number, got {text!r}")
+    if n < 1:
+        raise argparse.ArgumentTypeError(f"must be at least 1, got {n}")
+    return n
+
+
 def parse_obstacle(text: str) -> dict:
     """--obstacle NAME:N_MIN,N_MAX,E_MIN,E_MAX,TOP_M (offline kinematic sim only): an
     axis-aligned box the drone cannot fly through below TOP_M, for testing obstacle
@@ -330,7 +341,7 @@ def parse_args(argv=None):
                     default="bundled:missions/sar/mission.yaml")
     ap.add_argument("--scenario", help="bundled:missions/... or a path to your own file",
                     default="bundled:missions/sar/scenario.yaml")
-    ap.add_argument("--runs", type=int, default=None, help="override scenario.runs")
+    ap.add_argument("--runs", type=positive_int, default=None, help="override scenario.runs")
     ap.add_argument("--offline", action="store_true", help="kinematic sim instead of AirSim")
     ap.add_argument("--speedup", type=float, default=50.0, help="offline sim time / host time")
     ap.add_argument("--corner-slowdown", action="store_true",

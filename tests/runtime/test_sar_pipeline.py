@@ -195,3 +195,10 @@ def test_spawn_ground_contact_is_not_an_impact(tmp_path, monkeypatch):
     code, batch, summary = run(tmp_path)
     m = summary["runs"][0]
     assert m["collisions"] == 1 and m["impacts"] == 0
+
+
+@pytest.mark.parametrize("runs", ["0", "-1", "two"])
+def test_run_count_must_be_a_whole_number_of_at_least_one(runs):
+    with pytest.raises(SystemExit):
+        parse_args(["--offline", "--runs", runs])
+    assert parse_args(["--offline", "--runs", "3"]).runs == 3
