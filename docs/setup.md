@@ -22,10 +22,14 @@ requirements.txt`, then put these in the repo's `.env` (gitignored; never commit
 ```
 # preference order; the first model that answers the preflight ping is used
 LLM_MODEL=ollama:qwen3.5:9b,google:gemini-3.5-flash-lite
-OLLAMA_BASE_URL=http://localhost:11434/v1     # or the GPU box, e.g. http://192.168.1.50:11434/v1
-GEMINI_API_KEY=...                            # only for google:* models
-# LLM_RPM=60                                  # request pacing; default: Gemini free tier, none for local
-# LOGFIRE_TOKEN=...                           # turns on Logfire tracing of every model and tool call
+# or the GPU box, e.g. http://192.168.1.50:11434/v1
+OLLAMA_BASE_URL=http://localhost:11434/v1
+# only for google:* models
+GEMINI_API_KEY=...
+# request pacing; default: Gemini free tier, none for local
+# LLM_RPM=60
+# turns on Logfire tracing of every model and tool call
+# LOGFIRE_TOKEN=...
 ```
 `python -m legacy.llm_pilot.check_llm --list-models` lists what the server behind `LLM_MODEL` offers.
 Requests are paced client-side (one limiter per model, shared by every pilot) and
