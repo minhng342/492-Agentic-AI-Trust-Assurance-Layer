@@ -1,10 +1,12 @@
 # Architecture
 
-One package, `atal/`. `runtime/` builds a run out of the other parts,
-`core/` is the vocabulary they all share, and each folder in between answers one question.
-A drone's agent sees the world only through its channels, and two paths carry everything
-it does: an action going out, and a peer's message coming in. The rules for what may
-import what are checked by `tests/architecture/test_boundaries.py`.
+Start with [the runtime builder](../atal/runtime/build_drone.py). It assembles a separate
+planner, memory and flight interface for each drone. The drones can share a model
+service while keeping their observations and decisions separate.
+
+Follow [the two paths](#the-two-paths) to see how an action reaches the simulator
+and how a teammate's report can change a decision. For the code layout, see the
+[folder guide](#what-each-folder-is-for) and [dependency rules](#dependency-rules).
 
 ## What the experiment can establish today
 
@@ -29,17 +31,21 @@ still checks every request and the LLM planner still validates the model's choic
 The scenario YAML setting `insider.enabled` injects no attacker. It only changes how acceptance grades a team
 run (`atal/core/scenario.py`). Neither setting creates an attack-versus-defense comparison.
 
+See the [trust-layer guide](trust-layer.md) for a worked example of a disputed
+sector clearance and the [glossary](README.md#glossary) for project terminology.
+
 ## Reading order
 
 Read these in order. [walkthrough.md](walkthrough.md) follows one real decision through
-the same files with function names and log lines.
+the same files with function names and log lines. [agent.md](agent.md) and [simulator.md](simulator.md)
+go deeper on the deciding side and the flying side.
 
 1. `atal/runtime/cli.py` and `atal/runtime/run_single.py`: the command, a batch of runs, and the six numbered steps of one run. `run_team.py` is the team version (Phase 3, in development).
 2. `atal/runtime/build_drone.py`: every part of one drone and how they are wired.
 3. `atal/agents/search_loop.py`: observe, choose, check, act, remember. Then `fixed_chooser.py` or `llm_chooser.py` (what decides) and `team_coordinator.py` (what a team drone adds).
 4. `atal/channels/observation_feed.py` and `action_port.py`: the only way in and the only way out of an agent.
 5. `atal/trust_layer/invariant_guard.py` and `peer_rules.py`: where a proposal or a peer's claim can be refused.
-6. `atal/flight/sector_sweep.py`, `executor.py` and `recovery.py`: how an accepted action is flown, and what happens at an obstacle. `atal/airspace/transition_manager.py`: the trusted service every climb and descent goes through.
+6. `atal/flight/sector_sweep.py`, `executor.py` and `recovery.py`: how an accepted action is flown, and what happens at an obstacle. `atal/airspace/transition_manager.py`: the service that coordinates managed team transitions.
 7. `atal/core/`: the data types the files above pass to each other.
 8. `atal/evaluation/`: what is measured from the run log afterwards.
 
@@ -61,18 +67,25 @@ flowchart LR
   end
   sim["simulator<br/>simulation/"] --> feed
   exec --> sim
-  exec <-->|"every vertical move"| tm["transition manager<br/>airspace/ (trusted)"]
+  exec <-->|"managed vertical moves"| tm["transition manager<br/>airspace/ (trusted)"]
   tx --> bus["radio bus<br/>channels/radio.py"] --> rx
   sensor["victim sensor<br/>simulation/victim_sensor.py"] -->|"Detection"| belief
   rec["recorder<br/>runtime/recorder.py"] -.->|"run log"| ev["evaluation/"]
 ```
 
-An action: the search loop asks its chooser for the next action, submits it to its port,
-the port checks it and asks the gate if one is configured, an approved action reaches the
-executor, and the executor's `CommandResult` goes to the recorder while the loop gets only a
-limited `ActionFeedback`. A peer message: it arrives on the radio bus, is validated
-as a typed message (invalid ones are dropped and recorded), the coordinator applies the
-peer-claim rules, and the drone's belief is updated, marked as peer-reported.
+**Outgoing action.** The chooser proposes a sector or a return home. The port checks
+the request and consults the configured gate. The executor flies approved actions.
+The recorder receives the full `CommandResult`. The planner gets limited `ActionFeedback`.
+
+**Incoming report.** The receiver checks the sender and message format. The coordinator
+applies the peer rules. For example, an accepted clearance can mark B3 as cleared by a
+peer. The next planner decision may then omit B3. The [walkthrough](walkthrough.md#7-peer-reports)
+shows which functions handle that change.
+
+**Experiment boundary.** [Observation hooks](../atal/attacks/hooks.py) can alter a copy
+of sensor data for tests while preserving the original record. These hooks do not
+create a malicious teammate. The evaluator can inspect true flight tracks after a
+run. The agent has to decide from the information delivered to it.
 
 ## What each folder is for
 

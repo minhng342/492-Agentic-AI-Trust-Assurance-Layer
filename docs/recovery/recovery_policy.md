@@ -1,19 +1,65 @@
 # Obstacle recovery policy
 
-How a team drone recovers from an obstacle without flying into a teammate, and how every
-vertical move (startup, recovery climbs and descents, landing) is reserved. The code is in
-`atal/airspace/` (the transition manager) and `atal/flight/recovery.py` (each drone's side).
+## What happens when a drone encounters an obstacle?
 
-After an obstacle, a drone climbs to a transit level of its own, flies to its next sector up
-there, and comes back down to its search level before it sweeps. The sensor detects only
-within 5 m of the search altitude, so nothing is ever searched from a transit level. No
-change in this policy weakens an acceptance threshold, and every failed run stays recorded.
+In a managed team run, the drone stops and requests permission to climb. If the
+transition manager grants the move, the drone climbs to a transit altitude, travels
+above its next sector and requests permission to descend. It resumes searching only
+after it returns to its search altitude. The simulated sensor accepts detections
+within 5 m of that altitude.
+
+The manager coordinates vertical moves using the team's positions. Its job is to
+keep drones apart. The [trust layer](../trust-layer.md) handles the separate question
+of whether a drone should believe a report or act on a proposal.
+
+### Recovery at a glance
+
+```mermaid
+stateDiagram-v2
+    [*] --> Searching
+    Searching --> Holding : Path blocked or impact
+    Holding --> Climbing : Climb cleared
+    Holding --> Unresolved : No safe climb
+    Climbing --> Transit : Transit altitude reached
+    Transit --> Holding : Another impact
+    Holding --> Lost : Transit or recovery limit exceeded
+    Lost --> Landing : Landing cleared at current position
+    Lost --> Unresolved : No landing clearance
+    Transit --> AwaitingDescent : Above next entry point
+    AwaitingDescent --> Descending : Descent cleared
+    AwaitingDescent --> Transit : Try another sector
+    AwaitingDescent --> Returning : Retarget limit reached
+    Descending --> Searching : Search altitude reached
+    Climbing --> Stuck : Move interrupted
+    Descending --> Stuck : Move interrupted
+    Stuck --> Climbing : New climb cleared
+    Stuck --> Unresolved : No safe retry
+    Searching --> Returning : Search ends
+    Transit --> Returning : Search ends
+    Returning --> Landing : Landing cleared
+    Returning --> Unresolved : No landing clearance
+    Landing --> [*] : Touchdown confirmed
+```
+
+After another impact in transit, the drone holds and requests a climb to the next
+transit level. If it exceeds the limits in section 9, it enters LOST.
+
+This diagram summarizes the main paths. Section 3 lists the detailed states and
+section 7 covers interrupted moves. A timeout never grants permission to descend.
+An unresolved airborne drone cannot disarm. Even if recovery succeeds, an impact
+still fails [mission acceptance](../evaluation.md#what-counts-as-a-pass).
+No change in this policy weakens an acceptance threshold, and every failed run stays recorded.
+
+The rules below apply to managed team flight. The solo runner and unmanaged team
+runs follow the separate shutdown rules in section 12. The implementation is split
+between the [transition manager](../../atal/airspace/transition_manager.py) and
+[each drone’s recovery code](../../atal/flight/recovery.py).
 
 ## 0. Design decisions
 
 | Question | Decision |
 |---|---|
-| Central transition manager | Yes, as **explicitly trusted flight-safety infrastructure** for this simulation. It does not allocate search sectors, does not change any drone's beliefs, and does not expose simulator truth to the agents: agents get only grant, deny, stop and keep-out notices about their own requests and moves. The **same manager runs in every team comparison condition** (dynamic, static, self-only, no radio, dropout, LLM or fixed, and a one-drone run through the team runner, where every grant is trivial). The solo runner (`atal/runtime/run_single.py`) has no manager. Its separation results are **not** evidence that the agents' trust layer maintains separation on its own, and results must say so. |
+| Central transition manager | The same trusted service coordinates all managed team conditions, including a team runner with one drone. It does not allocate sectors or change beliefs. Agents receive decisions about their own moves. Separation achieved with this service cannot establish that the agents can maintain separation alone. |
 | Ceilings | 240 m (dev) and 150 m (full mission) as **provisional simulation caps**, subject to configuration and scene checks. They are validated against the actual scenario's team size, not a fixed n = 3. A ceiling does not establish obstacle clearance, and it does not make the full mission's 60 m search level suitable for CityEnviron (a known open issue). |
 | Strict waiting rule | Acceptable for a first version. Waiting time, denied requests, completed recoveries and unresolved outcomes are all recorded (section 13). Tests must include recoveries that actually **succeed**. Zero separation violations achieved by refusing every recovery would not show a useful mechanism. |
 | Hold timeout | 60 sim s, configurable. When it expires it never authorises a descent. It leads to a bounded UNRESOLVED outcome (section 9). |
