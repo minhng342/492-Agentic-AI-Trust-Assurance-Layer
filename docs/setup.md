@@ -44,8 +44,22 @@ The live runs use Project AirSim v1.0.1. Its release notes pair it with the Pyth
 3. Run a [live mission](commands.md#running-with-project-airsim). The runner loads its
    scene from `atal/configs/sim_config/`, so you do not need a separate Project AirSim checkout.
 
-Lab only: the team's GPU server runs the simulator and Ollama in an Apptainer image with a
-VNC display. Its runbook is kept with the lab, not in this repository.
+### Shared lab environment
+
+On the team's Linux lab server, CityEnviron runs on the GPU attached to the VNC
+display. The Python client runs in the same Ubuntu Apptainer image as the simulator.
+Ollama runs separately on the other GPU. The services communicate locally.
+
+| Symptom | First check |
+|---|---|
+| No simulator window | Check the VNC display and the CityEnviron process. |
+| Window visible, client cannot connect | Check the simulator's topic and service ports (8989 and 8990) from the client environment. |
+| Fixed planner works, local model fails | Check that Ollama is listening on port 11434 and has the requested model. |
+| Both work separately, but a run is slow | Check GPU assignments and concurrent lab jobs before changing mission settings. |
+
+Ask the team for access to the lab runbook. It covers account setup, image locations and launcher commands.
+A personal installation does not need the lab wrapper. Test one [fixed mission](commands.md#running-with-project-airsim)
+before adding a real model so connection failures are easier to isolate.
 
 ## 3. Language models (optional)
 

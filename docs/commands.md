@@ -5,7 +5,7 @@ installation. The `atal` command works from any folder. Run the development and 
 `python run_sar_mission.py` and `python run_sar_swarm.py` in the repository root do the same
 as `atal mission` and `atal swarm`.
 
-Lab only: on the team's GPU server, prefix a command with `pas` to run it in the lab image.
+On the [shared lab server](setup.md#shared-lab-environment), `pas` is a local wrapper for the client image. Use the commands below directly in a regular Python environment.
 
 Line breaks with `\` are Bash syntax. In PowerShell, put the command on one line.
 
@@ -127,8 +127,9 @@ changes the parent folder. A batch holds:
 | `run_00.summary.json` | The metrics of one run |
 | `run_00.svg` | Top-down view of the flight |
 
-A run passes when the victim is found, every drone is home and landed, and the run log is
-complete. The full list is in `atal/runtime/acceptance.py`.
+Finding the person is one requirement for a pass. Check each run’s `fail_reasons` for
+flight, landing and recording failures. The [evaluation guide](evaluation.md) explains
+the metrics, acceptance rules and limits of paired comparisons.
 
 In these commands, replace `BATCH` and `REFERENCE` with the names of the batch folders:
 

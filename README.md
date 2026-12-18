@@ -3,15 +3,18 @@
 ![GitHub Created At](https://img.shields.io/github/created-at/minhng342/492-Agentic-AI-Trust-Assurance-Layer)
 ![GitHub last commit](https://img.shields.io/github/last-commit/minhng342/492-Agentic-AI-Trust-Assurance-Layer)
 
-ATAL checks a language model’s proposed search actions before a simulated rescue drone flies them.
+A simulation testbed for studying trust in autonomous search and rescue.
 
 ## Overview
 
-ATAL is a George Mason University senior design project investigating how a malicious drone can disrupt an autonomous search and rescue mission and whether a trust assurance layer can reduce the impact of that behavior.
+ATAL is a George Mason University senior design project studying how a malicious drone can disrupt an autonomous search and rescue mission and whether a trust layer can reduce the harm.
 
-In a simulated mission, a malicious drone could steer the search away from the area where a missing person is located. The team aims to determine whether the trust layer can counter that interference and help the search succeed.
+A drone could report that it searched an area it never visited. If the team believes it, the missing person may go undiscovered. ATAL investigates two questions. What evidence supports the report? What could go wrong if a drone acts on it?
 
-Work through Phase 2 establishes the single-drone baseline for these experiments. Testing malicious behavior and evaluating the trust layer’s defenses are planned for later phases.
+The completed single-drone baseline runs in Project AirSim or an offline simulator. A language model can propose where to search next. Code checks its choice against mission rules before flight. Testing deliberate deception and evaluating defenses are future work.
+
+Read the [research plan](docs/methodology.md), explore [how the trust layer works](docs/trust-layer.md)
+or learn [how to evaluate a run](docs/evaluation.md).
 
 ## Project status
 
@@ -115,7 +118,9 @@ sequenceDiagram
 | Flight executor | Flies the route and handles landing | [flight](atal/flight/) |
 | Evaluation | Turns event logs into metrics and flight paths | [evaluation](atal/evaluation/) |
 
-Follow [one mission through the code](docs/walkthrough.md) or use the [architecture guide](docs/architecture.md) for the full directory map and dependency rules.
+[Trace one mission](docs/walkthrough.md) or explore the [architecture](docs/architecture.md),
+[agent](docs/agent.md) and [simulator](docs/simulator.md) guides.
+The [documentation index](docs/README.md) lists all guides.
 
 ### Design decisions
 
@@ -144,7 +149,7 @@ Run `python -m pytest` from the repository root. The suite covers [current tests
 
 ## Contributing
 
-Create your own branch and keep it synced with `main`. Push your branch, open a pull request against `main` and request a review from Dr. Alexandre Barreto. Direct pushes to `main` are disabled.
+Create your own branch and keep it synced with `main`. Push your branch, open a pull request against `main` and request a review from Dr. Alexandre Barreto. Direct pushes to `main` are disabled. See [CONTRIBUTING.md](CONTRIBUTING.md) for the checklist.
 
 ## License
 
@@ -154,13 +159,13 @@ The team and sponsor have yet to select a license. All rights reserved.
 
 George Mason University · CYSE 492/493 Senior Design · Team 16 · Fall 2026
 
-| Team member | Responsibility |
+| Team member | Project role |
 |---|---|
-| Matthew Sullivan | AI agent |
-| Minh (Tony) Nguyen | Trust and security |
-| Sam Juarez | Simulation |
-| Brianna Edwards | Communications |
-| Harit (Jay) Sookmeewiriya | Experiments and evaluation |
+| Matthew Sullivan | AI Agent Engineer |
+| Minh (Tony) Nguyen | Trust Security Research Engineer |
+| Sam Juarez | Simulation Lead |
+| Brianna Edwards | Technical Writer and Communications Lead |
+| Harit (Jay) Sookmeewiriya | Experiments and Evaluations Lead |
 
 Dr. Alexandre Barreto sponsors the project. Shafaque Qureshi mentors the team.
 

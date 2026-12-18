@@ -17,6 +17,8 @@ Conventions used everywhere in the code:
   against a frozen simulator. Offline, sim time runs 50 times faster than host time
   (`--speedup`).
 
+See the [glossary](README.md#glossary) for coordinates, search patterns and trust terminology.
+
 ## One decision, followed end to end
 
 Run the scripted Phase 2 command from the README:
