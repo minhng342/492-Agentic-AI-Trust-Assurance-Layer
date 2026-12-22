@@ -316,7 +316,8 @@ def test_team_launches_from_one_pad_area_and_flies_to_staging_points(tmp_path):
     pads = [{"id": k, "vehicle": f"Drone{i + 1}", "start": {"x_m": 0, "y_m": -3 + 3 * i}}
             for i, k in enumerate("ABC")]
     stage = [{"x_m": 0, "y_m": 5}, {"x_m": 0, "y_m": 20}, {"x_m": 0, "y_m": 35}]
-    code, batch, summary = run(tmp_path, drones=pads, staging=stage)
+    # the full sweep: an early find would end the search before every drone had a sector
+    code, batch, summary = run(tmp_path, "--full-sweep", drones=pads, staging=stage)
     m = summary["runs"][0]
     assert code == 0, m["fail_reasons"]
     log = read_run(batch / "run_00.jsonl")

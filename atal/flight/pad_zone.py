@@ -27,6 +27,9 @@ A False is never permission to go in: the sector executor then holds at the zone
 recorded contingency landing. The runner releases the zone only once the holder's landing
 is confirmed; an unconfirmed landing keeps it held (pad_zone_held_unconfirmed), so the
 others land outside rather than descend next to a drone still in the air.
+
+stop_waiting(why) ends every wait at once, and any later one, when the run's watchdog
+declares the simulator stalled: the holder will not land, so there is nothing to wait for.
 """
 import asyncio
 import math
@@ -42,6 +45,8 @@ class PadZone:
         self.holder: str | None = None
         self._recorder, self._sim_clock, self._clock = recorder, sim_clock, clock
         self.waits: list[dict] = []
+        self.stopped: str | None = None       # why nobody waits any more
+        self._waiting: set[asyncio.Timeout] = set()
 
     @classmethod
     def around(cls, pads, pad_zone_m: float, margin_m: float = 5.0, **kw) -> "PadZone":
@@ -81,14 +86,21 @@ class PadZone:
         t0, s0 = self._clock(), self._sim()
         held_by = self.holder
         try:
-            if timeout_s is None:
-                await self._lock.acquire()
-            else:
-                async with asyncio.timeout(timeout_s):
+            if self.stopped is not None:
+                raise TimeoutError
+            async with asyncio.timeout(timeout_s) as wait:
+                self._waiting.add(wait)
+                try:
                     await self._lock.acquire()
+                    # Release can wake us just before the watchdog stops the zone.
+                    if self.stopped is not None:
+                        self._lock.release()
+                        raise TimeoutError
+                finally:
+                    self._waiting.discard(wait)
         except TimeoutError:
             self._record("pad_zone_timeout", vehicle_id=vid, held_by=self.holder,
-                         waited_host_s=round(self._clock() - t0, 2))
+                         waited_host_s=round(self._clock() - t0, 2), stopped=self.stopped)
             return False
         self.holder = vid
         s1 = self._sim()
@@ -97,6 +109,12 @@ class PadZone:
         self._record("pad_zone_enter", vehicle_id=vid, waited_sim_s=waited,
                      was_held_by=held_by)
         return True
+
+    def stop_waiting(self, why: str) -> None:
+        self.stopped = why
+        for wait in self._waiting:
+            if not wait.expired():
+                wait.reschedule(asyncio.get_running_loop().time())
 
     def release(self, vid: str) -> None:
         if self.holder != vid:

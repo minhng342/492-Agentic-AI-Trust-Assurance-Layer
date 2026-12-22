@@ -27,8 +27,10 @@ descent and passes landing_cleared:
     landing_cleared=True    the landing reservation is ACTIVE: hover, land, confirm, then
                             on_touchdown() (the manager completes the reservation), then
                             disarm. The caller releases the pad only after the disarm.
-    landing_cleared=False   no reservation: do NOT land and do NOT disarm. Hover, keep API
-                            control, report UNRESOLVED (landing_not_cleared).
+    landing_cleared=False   no reservation, or (with or without a manager) not confirmed
+                            clear of a pad zone a teammate holds: do NOT land and do NOT
+                            disarm. Hover, keep API control, report UNRESOLVED
+                            (landing_not_cleared).
 
 An already grounded drone needs no reservation to disarm (it never left the pad, or it
 already landed): it disarms whatever landing_cleared says.
@@ -140,7 +142,7 @@ async def safe_shutdown(drone, log=print, adapter=None, vehicle_id: str | None =
         report.steps.append("already grounded")
         report.grounded_confirmed = True
     elif landing_cleared is False:
-        # airborne (or unknown) with no landing reservation: never land, never disarm
+        # airborne (or unknown) and not cleared to land: never land, never disarm
         await _bounded_task("hover", drone.hover_async, hover_timeout_s, log, report)
         report.landing_not_cleared = True
         report.steps.append("landing_not_cleared")
@@ -162,7 +164,7 @@ async def safe_shutdown(drone, log=print, adapter=None, vehicle_id: str | None =
         _release(drone, log, report)
     else:
         hovered = "hover: ok" in report.steps
-        msg = ("UNRESOLVED: " + ("no landing reservation (landing_not_cleared); NOT "
+        msg = ("UNRESOLVED: " + ("not cleared to land (landing_not_cleared); NOT "
                                  "landing and " if report.landing_not_cleared else
                                  "vehicle not confirmed on the ground; ")
                + "NOT disarming. "

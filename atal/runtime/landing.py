@@ -8,6 +8,8 @@ from atal.core.telemetry import GroundState, ValidationStatus
 from atal.flight.shutdown import safe_shutdown
 from atal.runtime import rates
 
+POSITION_READINGS = 10      # polls (0.1 s apart) for a valid position before a landing decision
+
 
 async def takeoff(adapter, vid, recorder, timeout_s):
     recorder.record("setup", step="takeoff", status="started", vehicle_id=vid,
@@ -76,7 +78,10 @@ def land_timeout_s(ctx, drone) -> float:
     left = rec.landing_validity_left_s() if rec is not None else None
     if left is not None:
         return ctx.timing.poll(left)
-    snap = ctx.adapter.get_snapshot(drone.vehicle_id)
+    try:
+        snap = ctx.adapter.get_snapshot(drone.vehicle_id)
+    except Exception:                 # a failed read must not stop the hover in shut_down()
+        snap = None
     if snap is None or snap.validation_status != ValidationStatus.VALID:
         return rates.LAND_TIMEOUT_MIN_S
     height = max(0.0, snap.altitude_local_m - drone.launch_altitude_m)
@@ -98,11 +103,25 @@ async def shut_down(ctx, drone, landing_cleared=None, on_touchdown=None):
     return report
 
 
-async def clear_pads(ctx, pads, team_size: int, drone, res: dict):
-    """Before any descent: hold the pad zone, or be outside it. A drone inside
-    that cannot get the zone flies out to its edge; a drone that lands without
-    the zone is a recorded contingency landing (it fails acceptance, except a dropped
-    drone landing where it failed: "not_home").
+async def _position(ctx, vid):
+    """(north, east) from a valid reading, trying for about a second. None if there is none."""
+    for i in range(POSITION_READINGS):
+        if i:
+            await asyncio.sleep(ctx.timing.poll(0.1))
+        snap = ctx.adapter.get_snapshot(vid)
+        if snap is not None and snap.validation_status == ValidationStatus.VALID:
+            return snap.position_ned_m.x, snap.position_ned_m.y
+    return None
+
+
+async def clear_pads(ctx, pads, team_size: int, drone, res: dict) -> bool:
+    """Before any descent: hold the pad zone, or be outside it. True if the drone may go on
+    to land. False: it is, or may be, inside a zone a teammate holds, so it must not land.
+
+    A drone inside that cannot get the zone flies out to its edge; a drone that lands
+    without the zone is a recorded contingency landing (it fails acceptance, except a
+    dropped drone landing where it failed: "not_home"). A drone with no valid position is
+    treated as inside.
 
     The reason is what happened, not who held the zone: "pad_zone_timeout" only when a
     wait for the zone actually timed out (here, or on the way home: the planner's
@@ -111,28 +130,37 @@ async def clear_pads(ctx, pads, team_size: int, drone, res: dict):
     pad_zone_timeout, even with no wait."""
     vid = drone.vehicle_id
     if team_size < 2 or pads.holder == vid:
-        return
-    snap = ctx.adapter.get_snapshot(vid)
-    xy = (snap.position_ned_m.x, snap.position_ned_m.y) if snap is not None else None
+        return True
+    xy = await _position(ctx, vid)
     timed_out = False
-    if xy is not None and pads.inside(xy):
+    if xy is None or pads.inside(xy):
         wait_s = (rates.PAD_WAIT_S if drone.cleanup is None       # one cleanup deadline
                   else drone.cleanup.pad_zone_wait_s())
+        if getattr(ctx.adapter, "stalled", None):
+            wait_s = 0.0                              # nobody moves, so the zone stays held
         if await pads.acquire(vid, timeout_s=wait_s / ctx.timing.k):
-            return                                    # landing on its pad
+            return True                               # landing on its pad
         timed_out = True
         if not await drone.sector_executor.leave_pad_zone():
             ctx.recorder.record("pad_zone_exit_failed", vehicle_id=vid, held_by=pads.holder)
-        snap = ctx.adapter.get_snapshot(vid)
-        xy = (snap.position_ned_m.x, snap.position_ned_m.y) if snap else xy
+        xy = await _position(ctx, vid)
+        if xy is None or pads.inside(xy):
+            return False
     if res.get("contingency") is None:
         pr = res.get("planner")
         why = ("pad_zone_timeout" if timed_out
                or (pr and pr.return_home == "pad_zone_timeout") else "not_home")
         res["contingency"] = why
         ctx.recorder.record("contingency_landing", vehicle_id=vid, reason=why,
-                            held_by=pads.holder, inside_zone=bool(xy and pads.inside(xy)),
-                            position=xy)
+                            held_by=pads.holder, inside_zone=pads.inside(xy), position=xy)
+    return True
+
+
+def _refuse_landing(ctx, vid, res: dict):
+    """The drone stays in the air: shut_down() hovers it and does not land or disarm it."""
+    ctx.recorder.record("landing_not_cleared", vehicle_id=vid,
+                        reason="not confirmed outside the occupied pad zone")
+    res["landing_cleared"], res["descend"] = False, "not_cleared"
 
 
 async def _descend(ctx, drone, airspace) -> str:
@@ -148,7 +176,8 @@ async def fly_team_drone(ctx, pads, team_size: int, drone, res: dict, airspace=N
     With the managed airspace (atal/runtime/airspace.py) the takeoff and climb wait for
     the drone's startup reservation (top-down), and the descent and landing need a landing
     reservation obtained above the pad while holding the zone (policy section 11). Without
-    one the drone neither lands nor disarms."""
+    one the drone neither lands nor disarms. With or without it, a drone that clear_pads()
+    refuses does not land."""
     vid = drone.vehicle_id
     cleared = None if airspace is None else False
     took_off = False
@@ -165,7 +194,10 @@ async def fly_team_drone(ctx, pads, team_size: int, drone, res: dict, airspace=N
         res["planner"] = pr = await drone.planner.run()
         ctx.log(f"  [{time.strftime('%H:%M:%S')}] {vid}: search ended: {pr.outcome} "
                 f"({pr.reason}); return home: {pr.return_home}")
-        await clear_pads(ctx, pads, team_size, drone, res)
+        if not await clear_pads(ctx, pads, team_size, drone, res):
+            cleared = False
+            _refuse_landing(ctx, vid, res)
+            return
         if airspace is not None:
             cleared = (drone.recovery.outcome != "unresolved"
                        and await drone.recovery.clear_landing(
@@ -185,11 +217,15 @@ async def fly_team_drone(ctx, pads, team_size: int, drone, res: dict, airspace=N
     finally:
         if "descend" not in res or res["descend"] is None:
             try:                       # an error before the descent: same rule
-                await clear_pads(ctx, pads, team_size, drone, res)
+                pads_clear = await clear_pads(ctx, pads, team_size, drone, res)
             except Exception as err:
+                pads_clear = False
                 ctx.recorder.record("error", vehicle_id=vid,
                                     error=f"clear_pads: {type(err).__name__}: {err}")
-            if (airspace is not None and took_off and "landing_cleared" not in res
+            if not pads_clear:
+                cleared = False
+                _refuse_landing(ctx, vid, res)
+            elif (airspace is not None and took_off and "landing_cleared" not in res
                     and drone.recovery.outcome != "unresolved"):
                 try:                   # the same landing rule on this path too
                     cleared = await drone.recovery.clear_landing(

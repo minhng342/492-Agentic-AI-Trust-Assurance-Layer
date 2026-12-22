@@ -506,6 +506,9 @@ run's `airspace` event (`queue_budget`).
 - **Single-drone runs** have no transition manager (section 0), and neither do team runs with
   `swarm.airspace: unmanaged`. There `safe_shutdown()` lands without a reservation, with the
   same rule that a drone is disarmed only once it is confirmed on the ground.
+- **An occupied pad zone** stops a landing in every team run, managed or not. A drone that
+  did not get the zone and cannot be confirmed outside it hovers, is not disarmed, and
+  reports `landing_not_cleared`.
 - **A stalled simulator.** Every reservation wait is measured in sim time, so once the run's
   watchdog declares the simulator stalled, the recovery waits (a landing request in the
   queue, confirmed holding, a reserved descent) stop instead of waiting forever. The drone

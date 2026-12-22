@@ -337,6 +337,8 @@ def start_background(ctx, team: dict, mission) -> list:
             recorder.record("sim_stalled", reason=why)
             for drone in team.values():
                 drone.sector_executor.interrupt("sim stalled")
+                if drone.sector_executor.pad_zone is not None:
+                    drone.sector_executor.pad_zone.stop_waiting(why)     # the team's one zone
         tasks.append(("sim_clock", asyncio.create_task(watch_sim_clock(
             adapter, stop, rates.SIM_STALL_S, 1.0, stalled))))
 

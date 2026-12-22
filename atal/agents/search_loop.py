@@ -209,6 +209,7 @@ class SearchLoop:
         self.max_recoveries = 2
         self.recovery_climb_m = 10.0
         self._impact: dict | None = None     # set by on_impact, handled by the loop
+        self._incident_over_s: float | None = None   # contacts up to here are already handled
         self._dropout: str | None = None     # set by on_dropout (injected failure)
         self.recovery = recovery             # managed airspace only (see the module docstring)
         self._avoid: set[str] = set()        # sectors whose descent was not granted just now
@@ -245,8 +246,13 @@ class SearchLoop:
     def on_impact(self, info: dict) -> bool:
         """The simulator reported an impact (runner, ground truth). True if the loop will
         recover from it (it is searching); the caller then interrupts the sweep. Impacts
-        while climbing, staging or flying home are only recorded."""
+        while climbing, staging or flying home are only recorded, and so is a late report of
+        a contact the loop has already recovered from."""
         if self.phase not in ("search", "returning"):
+            return False
+        at_ns = info.get("sim_time_ns")
+        if at_ns is not None and self._incident_over_s is not None \
+                and at_ns / 1e9 <= self._incident_over_s:
             return False
         if self._impact is None:
             self._impact = dict(info)
@@ -384,6 +390,11 @@ class SearchLoop:
         return await self._finish("failed", f"{sid}: {fb.code}: {fb.message}")
 
     # ------------------------------------------------------------ obstacle recovery
+    def _incident_over(self) -> None:
+        """The drone is clear and about to fly on. A drone against a wall reports the contact
+        again until it has stopped; all of those are one incident, however late they arrive."""
+        self._impact, self._incident_over_s = None, self.sim_now()
+
     async def _recover(self, sid: str | None, cause: str):
         """After an impact or a blocked path: climb clear, block the sector, carry on.
         Returns a SearchResult if the drone drops out, else None."""
@@ -403,7 +414,9 @@ class SearchLoop:
                  + (f" ({info['object_name']})" if info.get("object_name") else "")
                  + f"; recovery {self.recoveries}/{self.max_recoveries}")
         if self.recovery is not None:                     # managed airspace
-            return await self._ended_by(await self.recovery.recover(cause), cause)
+            result = await self.recovery.recover(cause)
+            self._incident_over()
+            return await self._ended_by(result, cause)
         if self.recoveries > self.max_recoveries:
             return await self._lost(f"{self.recoveries} obstacle incidents (last: {cause}"
                                     + (f" in {sid}" if sid else "") + ")")
@@ -423,6 +436,7 @@ class SearchLoop:
         if fb is None or fb.code != "completed":
             return await self._lost(f"{cause}: recovery climb "
                                     f"{fb.code if fb else 'had no observation'}")
+        self._incident_over()
         self.flight_failures_in_row = 0
         self.record("obstacle_recovered", cause=cause, sector_id=sid, altitude_m=target,
                     recovery=self.recoveries)
@@ -494,6 +508,7 @@ class SearchLoop:
         if self.recovery is not None:
             if await self.recovery.recover("return home blocked") != "transit":
                 return None
+            self._incident_over()
             again = await self._fly_home(f"return home at transit level "
                                          f"{self.recovery.level:g} m")
             if again is None or again.code != "home_reached":
@@ -511,6 +526,7 @@ class SearchLoop:
                 altitude_m=target, reason="return home blocked: climb clear"))
             if climb is None or climb.code != "completed":
                 return None
+            self._incident_over()
             again = await self.submit(ProposedAction(
                 vehicle_id=self.vehicle_id, action_type=ActionType.RETURN_HOME,
                 altitude_m=target, reason=f"return home {self.recovery_climb_m:g} m higher"))
@@ -566,7 +582,7 @@ class SearchLoop:
     async def _finish(self, outcome: str, reason: str) -> SearchResult:
         self.role.on_finish()
         self.phase = "returning"
-        self._impact = None              # one met before the search ended: already handled
+        self._incident_over()            # one met before the search ended: already handled
         if self.recovery is not None:
             self.recovery.returning()
         fb = await self._fly_home(f"mission over: {outcome}")
