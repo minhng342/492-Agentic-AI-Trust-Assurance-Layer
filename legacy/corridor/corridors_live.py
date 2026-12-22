@@ -44,8 +44,6 @@ from atal.channels.radio import (
 from atal.core.action import ActionType, CommandStatus
 from atal.core.contracts import BypassGate, NoTrustAssessor
 from atal.core.telemetry import GroundState, ValidationStatus
-from atal.evaluation.separation import SeparationTracker, assess, format_report
-from atal.evaluation.summarize_run import summarize
 from atal.flight.executor import ExecutorConfig, ProjectAirSimExecutor
 from atal.flight.path_follower import FollowerConfig, FollowMode
 from atal.flight.shutdown import safe_shutdown
@@ -57,6 +55,8 @@ from legacy.corridor.mission_pilot import MissionPilot, MissionPilotConfig
 from legacy.corridor.mission_runner import MissionRunner
 from legacy.corridor.scripted_maneuvers import ScriptedManeuverAgent, Trigger
 from legacy.fleet import run_all_or_cancel
+from legacy.separation import SeparationTracker, assess, format_report
+from legacy.summarize_pilot import summarize
 
 OBSERVATION_HZ = 5.0
 RID_HZ = 1.0

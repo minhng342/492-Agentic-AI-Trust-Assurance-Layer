@@ -35,7 +35,11 @@ def read_run(path) -> RunLog:
         lines.pop()
     for i, line in enumerate(lines):
         try:
-            events.append(json.loads(line))
+            event = json.loads(line)
+            if isinstance(event, dict):
+                events.append(event)
+            else:
+                bad += 1
         except json.JSONDecodeError:
             if i == len(lines) - 1:
                 truncated = True

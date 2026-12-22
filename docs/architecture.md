@@ -128,11 +128,9 @@ the truth rule, the airspace rule and that no file imports another file's `_` na
 trajectories and tampering labels never reach agent or trust code. The import rule enforces
 part of this: agent, trust, search, channel, flight and airspace code never import
 `core/scenario.py` or `simulation/`. It does not cover what is passed in as arguments, so
-two indirect paths are tracked as open items in
-[refactor/baseline.md](refactor/baseline.md): agents hold the run recorder (they only write
-to it, but it exposes the log path), and a sector that the trusted transition manager could
-not clear for a drone is marked blocked for the whole team, so the manager's decisions can
-change which sectors a chooser is offered.
+two indirect paths remain. Both are in the known issues: [agents hold the run
+recorder](known-issues.md#agents-hold-the-run-recorder), and [a refused descent blocks the
+sector for the whole team](known-issues.md#a-refused-descent-blocks-the-sector-for-the-whole-team).
 
 **Beliefs keep their source.** A belief shown to the chooser says whether the drone
 verified it itself or a peer reported it.
@@ -289,12 +287,11 @@ atal/
     run_log.py                read_run(): load a run log
     sar_metrics.py            time to find, coverage, sectors swept, geofence
     swarm_metrics.py          team metrics: duplicates, message delivery, per-drone work
-    separation.py             pairwise separation and collision assessment
     compare.py                paired comparison of batches
     evidence.py               manifest per batch
     archive.py                evidence archive
     plot_tracks.py            top-down SVG of a run
-    summarize_run.py          readable run summary
+    summarize_run.py          readable run summary: outcome, decisions, peer reports, actions
   configs/                    bundled, read-only: missions/sar/*.yaml, sim_config/*.jsonc
   observability.py            optional Logfire tracing (LOGFIRE_TOKEN)
   env.py                      load ./.env (or the checkout's) without printing it
@@ -302,6 +299,6 @@ atal/
 legacy/                       code from before the search and rescue work; atal/ never imports it
                               (legacy/demos/search_and_rescue_stack.py: Sam's five-drone SAR prototype)
 tests/                        one folder per atal/ folder, plus architecture/; shared fakes at the top
-tools/reference_cases.py      offline reference runs used to check the restructuring
+tools/reference_cases.py      offline reference runs compared with a recorded baseline (docs/refactor/)
 tools/live_alt_report.py      live altitude-hold comparison of run batches (follower traces, separation, landings)
 ```

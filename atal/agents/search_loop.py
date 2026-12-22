@@ -210,7 +210,6 @@ class SearchLoop:
         self.recovery_climb_m = 10.0
         self._impact: dict | None = None     # set by on_impact, handled by the loop
         self._dropout: str | None = None     # set by on_dropout (injected failure)
-        self.impacts_reported = 0
         self.recovery = recovery             # managed airspace only (see the module docstring)
         self._avoid: set[str] = set()        # sectors whose descent was not granted just now
         # The two plug-in parts. The role first: the chooser may ask it whether this drone
@@ -247,7 +246,6 @@ class SearchLoop:
         """The simulator reported an impact (runner, ground truth). True if the loop will
         recover from it (it is searching); the caller then interrupts the sweep. Impacts
         while climbing, staging or flying home are only recorded."""
-        self.impacts_reported += 1
         if self.phase not in ("search", "returning"):
             return False
         if self._impact is None:

@@ -4,11 +4,11 @@ import time
 
 from atal.core.action import CommandStatus
 from atal.core.telemetry import GroundState, ValidationStatus
-from atal.evaluation.separation import SeparationTracker, assess, format_report
 from atal.flight.executor import ProjectAirSimExecutor
 from atal.flight.shutdown import safe_shutdown
 from atal.simulation.airsim import ProjectAirSimAdapter
 from legacy.fleet import run_all_or_cancel
+from legacy.separation import SeparationTracker, assess, format_report
 
 SCENE = "scene_ten_drones.jsonc"
 

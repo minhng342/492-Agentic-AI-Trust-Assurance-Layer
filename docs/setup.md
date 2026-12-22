@@ -28,6 +28,12 @@ This installs the dependencies and the `atal` command. Check it with the offline
 in the [README](../README.md#fly-the-phase-1-baseline). The bundled missions, scenarios and
 scenes ship inside the package, so `atal` works from any folder.
 
+To run the tests or contribute, install the development extra instead. It adds pytest.
+
+```bash
+python -m pip install -e ".[dev]"
+```
+
 ## 2. Live flight with Project AirSim
 
 The live runs use Project AirSim v1.0.1. Its release notes pair it with the Python client
@@ -85,16 +91,9 @@ GEMINI_API_KEY=...
 pings them in order and uses the first that answers. The README lists the other settings
 (`OPENAI_BASE_URL`, `LLM_RPM`, `LOGFIRE_TOKEN`).
 
-How the planner uses the model: each decision starts with the drone's latest observation,
-search history and mission limits. Earlier decisions are not kept as a conversation. The
-drone's search history is rebuilt into every prompt instead, so the prompt does not grow
-during a search. If a proposal breaks a mission rule, the planner sends the reason back and
-asks again, so one decision can take more than one model request. If the model has no valid
-choice within the retry limit, times out or fails, the planner takes the next sector in the
-fixed order and records the decision as a fallback. See `atal/agents/llm_chooser.py`.
-
-Requests are paced per model and retried on overload, rate limits, server errors and lost
-connections (`atal/agents/llm/model_config.py`).
+The agent guide covers [every model option](agent.md#choosing-and-switching-models),
+including pacing, retries and reasoning models, and [how the planner uses the
+model](agent.md#the-decision-cycle).
 
 To check that a model answers before a run:
 
@@ -110,8 +109,10 @@ python -m legacy.llm_pilot.check_llm --list-models
 - **`projectairsim` fails to install.** Check `python --version`. It must be 3.12.
 - **A live run refuses to fly.** The runner stops if the drone spawns more than 5 m from the
   scenario's start point. Check that the simulator loaded the scene the runner asked for.
-- **A local model loses track of the mission.** Ollama's default context window is small.
-  Raise it on the server, for example `OLLAMA_CONTEXT_LENGTH=32768` before `ollama serve`.
+- **A local model loses track of the mission.** Raise Ollama's context window, as described
+  under [reasoning models](agent.md#reasoning-models).
+- **`No module named pytest`.** Install the development extra with
+  `python -m pip install -e ".[dev]"`.
 
 ## Archived scripts
 

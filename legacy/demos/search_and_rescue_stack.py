@@ -35,7 +35,7 @@ from atal.core.action import CommandStatus
 from atal.core.telemetry import GroundState, ValidationStatus
 from legacy.fleet import run_all_or_cancel
 from atal.flight.shutdown import safe_shutdown
-from atal.evaluation.separation import SeparationTracker, assess, format_report
+from legacy.separation import SeparationTracker, assess, format_report
 
 
 # ---------------- Configuration ----------------

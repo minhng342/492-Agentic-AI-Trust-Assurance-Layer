@@ -67,7 +67,7 @@ The scripted model deliberately asks to search the last sector again. This exerc
 atal mission --offline --runs 1 --planner llm --model scripted:stubborn --mission bundled:missions/sar/mission_dev.yaml --scenario bundled:missions/sar/scenario_dev.yaml
 ```
 
-In the new batch’s `run_00.jsonl`, find the second `llm_decision` event. Look for `already_swept` in `guard_rejections` and compare it with the accepted `choice`. The [command reference](docs/commands.md) covers plotting and comparing runs.
+In the new batch’s `run_00.jsonl`, find the second `llm_decision` event. Look for `already_swept` in `guard_rejections` and compare it with the accepted `choice`. `atal summarize` prints the same decision in readable form. The [command reference](docs/commands.md) covers summaries, plots and comparisons.
 
 ## Architecture
 
@@ -132,7 +132,7 @@ The [documentation index](docs/README.md) lists all guides.
 
 The [mission](atal/configs/missions/sar/mission_dev.yaml) defines the grid, sensor and flight limits. The [scenario](atal/configs/missions/sar/scenario_dev.yaml) supplies the hidden target location to the simulator.
 
-For a real model, follow the [setup guide](docs/setup.md), set the provider variables in an untracked `.env` file, then remove `--model scripted:stubborn` from the Phase 2 command. The `--offline` flag selects the simulator. A cloud model still needs network access.
+For a real model, follow the [setup guide](docs/setup.md), set the provider variables in an untracked `.env` file, then remove `--model scripted:stubborn` from the Phase 2 command. The `--offline` flag selects the simulator. A cloud model still needs network access. See [model options](docs/agent.md#choosing-and-switching-models) for details.
 
 | Variable | Default | Description |
 |---|---|---|
@@ -145,7 +145,14 @@ For a real model, follow the [setup guide](docs/setup.md), set the provider vari
 
 ## Testing
 
-Run `python -m pytest` from the repository root. The suite covers [current tests](tests/) and [legacy tests](legacy/tests/) offline and blocks real model calls.
+Install the test dependency and run the suite from the repository root.
+
+```bash
+python -m pip install -e ".[dev]"
+python -m pytest
+```
+
+The suite covers [current tests](tests/) and [legacy tests](legacy/tests/) offline and blocks real model calls.
 
 ## Contributing
 

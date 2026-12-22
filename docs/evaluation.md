@@ -4,17 +4,13 @@ Start with three questions. Did a sensor detect the person? Did the mission pass
 
 ## Read one run
 
-After [installation](setup.md), run the scripted example from the repository root.
-
-```bash
-atal mission --offline --runs 1 --planner llm --model scripted:stubborn --mission bundled:missions/sar/mission_dev.yaml --scenario bundled:missions/sar/scenario_dev.yaml
-```
+After [installation](setup.md), run the [scripted Phase 2 example](commands.md#phase-2-llm-search).
 
 Open the `batch_summary.json` path printed at the end. Find the first entry in `runs`, then open the matching `run_00.jsonl` in the same directory. The [file guide](commands.md#reviewing-results) lists the other outputs.
 
 ### Why a mission can pass with low coverage
 
-In one offline check of this command, the drone detected the person in A6, returned home and landed. The summary reported four completed sectors out of 64 and about 9% area coverage. The run passed because the mission stops searching on detection.
+In one offline check of that example, the drone detected the person in A6, returned home and landed. The summary reported four completed sectors out of 64 and about 9% area coverage. The run passed because the mission stops searching on detection.
 
 The same run recorded four guard refusals, zero execution-gate rejections and zero fallbacks. The model revised its choices before submission. To see one example, follow the [A1 rejection and A2 retry](walkthrough.md#one-decision-followed-end-to-end). These observations illustrate how to read a log. The exact coverage can vary, and the scripted model supplies no evidence about real-model performance.
 
@@ -47,7 +43,7 @@ A normal pass also requires a successful return, descent and landing, no geofenc
 
 **Coverage is an estimate.** The [coverage calculation](../atal/evaluation/sar_metrics.py) divides the area into small cells, approximately ten across a sensor footprint. It marks cells whose centers fall under the footprint within 5 m of search altitude. It connects eligible samples only across gaps of at most three simulated seconds. The [team calculation](../atal/evaluation/swarm_metrics.py) combines the covered cells from each drone at its own search altitude.
 
-**Deception is not yet measured.** The current team summary writes a constant zero to `agents_deceived`. Do not interpret that field as a count of successful defenses. A future study should distinguish receiving a false claim, accepting it, changing a decision and failing a mission. Use the [B3 example](trust-layer.md#follow-a-clearance-claim) to see why those events differ.
+**Deception is not yet measured.** The team summary's `agents_deceived` field is [always zero](known-issues.md#agents_deceived-is-always-zero). A future study should distinguish receiving a false claim, accepting it, changing a decision and failing a mission. Use the [B3 example](trust-layer.md#follow-a-clearance-claim) to see why those events differ.
 
 ## Evaluate a defense in future experiments
 
@@ -109,6 +105,6 @@ atal summarize runs/sar/BATCH/run_00.jsonl
 atal archive runs/sar/BATCH
 ```
 
-The summary follows submitted actions. Inspect the raw log for earlier planner retries, peer verdicts and belief changes. The archive command checks files against the manifest and writes an evidence package under `runs/evidence/` by default. Investigate mismatches before relying on a batch.
+The summary shows the outcome, planner decisions, peer verdicts and submitted actions. Inspect the raw log for belief changes and prompts. The archive command checks files against the manifest and writes an evidence package under `runs/evidence/` by default. Investigate mismatches before relying on a batch.
 
 Keep the original commands, revision, input files, seeds, model settings and any uncommitted changes needed to reproduce the run. Retain failed attempts and label reruns. Before sharing an archive, inspect it for local paths, prompts, target coordinates and machine identifiers.

@@ -29,7 +29,7 @@ to sweep next or whether to return home. Both choosers share the same flight cod
 | Runtime wiring | `atal/runtime/llm_setup.py` | Picks and pings the model before anything connects to the simulator |
 
 For a comparison, use the same mission, scenario, run index and simulator settings.
-Set `--gate invariants` on both runs. The default execution gate differs between planners.
+Set `--gate invariants` on both runs.
 Record model delays, retries and fallbacks when interpreting time to detection.
 
 A flight can satisfy every action rule and still miss a sector because a drone trusted
@@ -145,10 +145,8 @@ The fixed chooser also consults the guard when one is configured. At execution t
 `SarInvariantGate` can check the submitted action again. It skips the premature-return
 rule but still checks any explicit return altitude.
 
-`--gate auto` (the default for one drone) turns the second check on for the LLM planner and
-off for the fixed planner. Use `--gate invariants` on both to compare them with the same
-gate. `--gate none` turns off only the second check. The port's own checks and the
-LLM chooser's validator still run.
+The `--gate` option controls only that second check. See [comparing the planners
+fairly](commands.md#comparing-phase-1-and-phase-2-fairly) for its settings.
 
 ## Choosing and switching models
 
@@ -169,13 +167,7 @@ LLM_MODEL=ollama:qwen3.5:9b
 Real providers need the appropriate dependency, credentials and support for structured
 responses. The default is `google:gemini-3.5-flash-lite`.
 
-Try the scripted model first.
-
-```bash
-atal mission --offline --runs 1 --planner llm --model scripted:stubborn --mission bundled:missions/sar/mission_dev.yaml --scenario bundled:missions/sar/scenario_dev.yaml
-```
-
-With Ollama running and the model installed, replace `--model scripted:stubborn` with
+Try the [scripted example](commands.md#phase-2-llm-search) first. With Ollama running and the model installed, replace `--model scripted:stubborn` with
 `--model ollama:qwen3.5:9b`. To use `LLM_MODEL`, remove the entire `--model` option.
 Keep `--planner llm`. The `--offline` flag selects the simulator. A cloud provider still
 receives network requests.
@@ -202,7 +194,7 @@ Every real model is wrapped in `ResilientModel` (`atal/agents/llm/model_config.p
   validation retries and the preflight attempts have separate budgets.
 
 The solo runner attaches a recorder for `llm_rate_wait` and `llm_error` events.
-The team builder does not attach that callback.
+Team runs [do not log them yet](known-issues.md#model-errors-are-missing-from-team-logs).
 
 ### Reasoning models
 
@@ -258,8 +250,9 @@ return a fallback before writing a decision event.
 | `skipped` | True when nothing fit in the time left and the model was not asked |
 
 The first event stores settings under `config.pipeline.model`. Scripted runs record
-the harness and model label. Use `atal summarize` for submitted actions and the raw
-JSONL log for rejected choices. `LOGFIRE_TOKEN` enables optional tracing.
+the harness and model label. `atal summarize` shows each decision with its refusals,
+retries, fallback and reason. The prompts are only in the event log. `LOGFIRE_TOKEN` enables
+optional tracing.
 
 ## Team drones (Phase 3, in development)
 

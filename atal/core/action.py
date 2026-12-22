@@ -15,7 +15,7 @@ Design rules
 import math
 from datetime import datetime, timezone
 from enum import Enum
-from typing import Annotated, Literal, Union
+from typing import Literal
 from uuid import uuid4
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
@@ -208,7 +208,3 @@ class ReturnHome(Strict):
     def to_proposed(self, vehicle_id: str) -> ProposedAction:
         return ProposedAction(vehicle_id=vehicle_id, action_type=ActionType.RETURN_HOME,
                               reason=self.reason)
-
-
-# Phase 2 adds VerifySector and ReportVictim; the agent's output type is this union.
-SarAction = Annotated[Union[SweepSector, ReturnHome], Field(discriminator="kind")]

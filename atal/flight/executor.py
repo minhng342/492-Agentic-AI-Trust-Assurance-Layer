@@ -374,9 +374,9 @@ class ProjectAirSimExecutor:
     async def _send(self, cmd, drone, action, *args):
         cfg = self.config
         try:
-            # asyncio.timeout, not wait_for: on Python 3.11 wait_for can swallow a
-            # cancellation that arrives as the call completes; the command would then run
-            # on instead of hovering and re-raising.
+            # A cancellation that arrives as the call completes must not be lost, or the
+            # command would run on instead of hovering and re-raising. asyncio.timeout
+            # passes it on (wait_for in older Python versions could swallow it).
             async with asyncio.timeout(cfg.invoke_timeout_s):
                 return await cmd(drone, action, *args)
         except asyncio.TimeoutError:

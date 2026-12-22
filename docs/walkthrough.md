@@ -21,13 +21,7 @@ See the [glossary](README.md#glossary) for coordinates, search patterns and trus
 
 ## One decision, followed end to end
 
-Run the scripted Phase 2 command from the README:
-
-```bash
-atal mission --offline --runs 1 --planner llm --model scripted:stubborn \
-    --mission bundled:missions/sar/mission_dev.yaml --scenario bundled:missions/sar/scenario_dev.yaml
-```
-
+Run the [scripted Phase 2 example](../README.md#watch-the-phase-2-guard-reject-a-repeated-sector).
 Open `run_00.jsonl` in the new batch under `runs/sar/`. The drone has just swept A1. These are
 the events of its second decision. Sim times are approximate.
 
@@ -48,8 +42,8 @@ proposal, the gate decision, the command result and the feedback share one `requ
 the proposal names its `observation_id`. That chain is what lets every action in a run be
 traced back to what the drone knew when it decided.
 
-`atal summarize runs/sar/BATCH/run_00.jsonl` prints that chain for every submitted action.
-Planner retries, peer decisions and memory updates are only in the raw event log.
+`atal summarize runs/sar/BATCH/run_00.jsonl` prints that chain for every submitted action,
+along with the planner's decisions and refusals. Memory updates are only in the raw event log.
 
 ## 1. Which command starts a run, and which function owns its lifetime?
 
@@ -244,9 +238,8 @@ malicious teammate yet. That is Phase 4.
 A peer's `VictimDetected` follows the same route through `PeerClaimRules.on_victim()`. If
 accepted, it ends this drone's search. A peer's `SectorBlocked` ("an obstacle stopped me
 flying this sector") is not a clear: the sector stays unsearched, and the coordinator stops
-offering it to this drone (`peer_blocked`). That report carries no altitude in the
-coordinator, so a drone above the obstacle skips the sector too; this is an open item in
-[refactor/baseline.md](refactor/baseline.md).
+offering it to this drone (`peer_blocked`). A drone above the obstacle skips the sector too,
+which is a [known issue](known-issues.md#a-blocked-sector-is-skipped-at-every-altitude).
 
 ## 8. Who stops tasks, lands the drones and closes the record after an error?
 

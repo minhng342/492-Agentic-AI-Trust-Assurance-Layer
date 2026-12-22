@@ -1,6 +1,10 @@
 # Contributing to ATAL
 
-Start with the [setup guide](docs/setup.md) and [documentation index](docs/README.md). Run the commands below from the repository root with your Python 3.12 environment active.
+Start with the [setup guide](docs/setup.md) and [documentation index](docs/README.md). Run the commands below from the repository root with your Python 3.12 environment active. Install the package with its test dependency first.
+
+```bash
+python -m pip install -e ".[dev]"
+```
 
 ## Make a change
 
@@ -27,6 +31,7 @@ Use a short present-tense summary that describes your change. Keep keys, tokens,
 - Add a regression test for a behavior change. Tests follow the package layout, so flight tests belong in [tests/flight/](tests/flight/).
 - Follow the [dependency rules](docs/architecture.md#dependency-rules). Keep the scenario’s hidden target coordinates out of agent and trust-layer inputs.
 - List new package modules in the [architecture index](docs/architecture.md#every-file). Update the relevant guide when a command, setting or output changes.
+- If you fix a [known issue](docs/known-issues.md), remove its entry in the same pull request.
 - For documentation edits, check links, render diagrams and try the examples you changed. Say which examples require a lab machine or a real model.
 
 ## Submit for review
