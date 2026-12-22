@@ -22,7 +22,6 @@ from enum import Enum
 
 RUN_START = "run_start"
 RUN_END = "run_end"
-HEADER_FIELDS = ("run_id", "event_id", "kind", "host_s", "utc", "sim_time_ns")
 
 
 def json_safe(v):

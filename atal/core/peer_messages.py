@@ -72,7 +72,6 @@ class VictimDetected(_PeerMessage):
 PeerMessage = Annotated[Union[SectorClaimed, SectorCleared, SectorBlocked, VictimDetected],
                         Field(discriminator="msg_type")]
 PEER_MESSAGE = TypeAdapter(PeerMessage)
-MESSAGE_TYPES = ("sector_claimed", "sector_cleared", "sector_blocked", "victim_detected")
 
 
 def is_peer_message(payload) -> bool:

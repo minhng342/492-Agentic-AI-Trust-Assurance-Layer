@@ -18,7 +18,7 @@ For a design review, follow one example from the [false clearance experiment](me
 
 1. [Run the scripted Phase 2 example](../README.md#usage). It works without a model server or API key.
 2. [Trace the second decision](walkthrough.md#one-decision-followed-end-to-end). The model proposes A1 again, the guard rejects it, and the planner submits A2.
-3. [Inspect the results](commands.md#reviewing-results). Compare the rejected choice in the raw event log with the submitted action in the summary.
+3. [Inspect the results](commands.md#reviewing-results). `atal summarize` shows the rejected choice beside the action that was submitted.
 
 A rejected sector shows that the guard applied a mission rule. Whether a false report can cause a drone to skip a sector is a separate research question.
 
@@ -33,6 +33,7 @@ A rejected sector shows that the guard applied a mission rule. Whether a false r
 | See how components connect and what each component can know | [Architecture](architecture.md) |
 | Trace a run through the code and event log | [Walkthrough](walkthrough.md) |
 | Understand managed team flight, reservations and recovery | [Recovery policy](recovery/recovery_policy.md) |
+| Check what does not work yet | [Known issues](known-issues.md) |
 
 ## Glossary
 
@@ -59,4 +60,4 @@ A rejected sector shows that the guard applied a mission rule. Whether a false r
 
 The [build log](history/build_log.md) and notes for [Phase 1](history/phase1.md), [Phase 2](history/phase2.md) and [Phase 3](history/phase3.md) describe earlier versions and development runs. Use the current guides above for commands and project status.
 
-For the package reorganization, see the [file moves](refactor/moved.md) and [reference checks](refactor/reference_checks.md).
+The [reorganization record](refactor/README.md) covers the November 2026 restructuring and the reference runs used to check it.

@@ -1,9 +1,10 @@
 # Investigation: path_blocked with no obstacle in the mission (offline team runs)
 
-Status: cause found 2026-11-12, fixed in the offline simulator in its own change
-(branch `feature/fix-offline-clock`, commits 45d7e90 and b254db2; see "Fix" at the end). The
-findings below are kept as they were written. Found during the step 5 review, which asked that a known flaky test
-not be treated as harmless.
+Status: cause found and fixed in the offline simulator on 2026-11-12 (see "Fix" at the end).
+It was found while the three planner classes were being replaced by one search loop, when a
+test that failed now and then was investigated instead of rerun. The findings are kept as
+they were written. The commits they refer to are in an earlier repository, so they are
+described here instead of listed by id.
 
 ## Symptom
 
@@ -26,9 +27,9 @@ failure: `['separation below 4.5 m in cruise (4.39 m)', '14/16 sectors swept']`.
 
 | Code | Full-suite runs | Runs with this failure | Tests that failed |
 |---|---|---|---|
-| f729757 (before step 5) | 8 | 2 | no-cooperation, static split |
-| aad88cd (step 5) | 8 | 2 | no-cooperation, lands-one-at-a-time |
-| 3c2aca2, 8b720db (step 3 work, original planner) | 2 runs that failed earlier the same day | 2 | no-cooperation (both), lands-one-at-a-time (once); logs not kept |
+| Before the single search loop | 8 | 2 | no-cooperation, static split |
+| With the single search loop | 8 | 2 | no-cooperation, lands-one-at-a-time |
+| Two earlier commits, original planner | 2 runs that failed earlier the same day | 2 | no-cooperation (both), lands-one-at-a-time (once); logs not kept |
 
 Running the no-cooperation test alone never failed: 0 of 185 runs on each code, including
 100 runs with four copies in parallel to add load. It needs the load of the whole suite.
@@ -47,8 +48,8 @@ Running the no-cooperation test alone never failed: 0 of 185 runs on each code, 
    progress and reports `path_blocked` ("blocked: no progress along the path for 12 s").
 5. The search loop handles that as an obstacle: it climbs 10 m and blocks the sector, so
    one sector is never swept. In a team, the 10 m climb puts the drone on a teammate's
-   level. That is the known obstacle-recovery separation issue (baseline.md), and it
-   explains the 4.39 m.
+   level, which explains the 4.39 m. Managed airspace has since given each drone its own
+   transit level (see the [recovery policy](../../recovery/recovery_policy.md)).
 
 The planner code is not involved. It reacts correctly to the `path_blocked` it is given.
 That is why the old and the new code fail the same way at about the same rate.
@@ -69,8 +70,8 @@ expire unseen. Test: a forced 0.2 s host stall during a sweep must not produce
 
 ## Evidence
 
-The run folders of the four failures and the full pytest output are kept outside the
-repository, in the project files (`restructure/evidence/`).
+The run folders of the four failures and the full pytest output are kept in the team's
+project files, outside this repository.
 
 ## Fix (2026-11-12)
 
@@ -88,8 +89,8 @@ host clock.
 Reproduction: `tests/simulation/test_offline_clock.py` blocks the event loop for 0.3 s in two
 consecutive velocity commands while a drone cruises. On the old clock both end-to-end
 tests failed 20 of 20 times with `path_blocked`; on the fixed clock they pass, and the
-recorded sim timestamps show no jump of 5 s or more. Every run of the checks is listed in
-`docs/refactor/reference_checks.md`.
+recorded sim timestamps show no jump of 5 s or more. The [reorganization record](../README.md)
+summarizes the reference checks before and after the fix.
 
 The separation gap allowance (`max_truth_gap_s + 0.25 × speedup`) is not changed by this
-fix. Whether to tighten it is a separate decision.
+fix. It is listed in the [known issues](../../known-issues.md#separation-checks-allow-long-gaps-in-fast-offline-runs).

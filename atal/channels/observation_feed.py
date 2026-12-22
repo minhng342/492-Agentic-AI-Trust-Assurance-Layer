@@ -105,7 +105,7 @@ class ObservationFeed:
                       timeout_s: float = 2.0) -> Observation | None:
         """An observation taken after sequence `after_sequence` (e.g. the feed's sequence
         when the agent's last command ended, so it reflects the command's outcome).
-        Ordering is by sequence, not by clock: on Windows / Python 3.11 time.monotonic
+        Ordering is by sequence, not by clock: on Windows time.monotonic
         ticks every ~15 ms, so "received after" by timestamp can be ambiguous.
 
         With a sampler running, waits for the next sample (up to timeout_s; None if

@@ -307,9 +307,10 @@ class PathFollower:
                     self._mark_passed(snap)
                     await self._hover(drone)
                     return self._result(FollowMode.DONE, "reached the end of the path", started)
-                # asyncio.timeout, not wait_for: on Python 3.11 wait_for can swallow a
-                # cancellation that arrives as the call completes, and a lost cancel here
-                # would leave the drone flying the path (found by the cancellation test).
+                # A cancellation that arrives as the call completes must not be lost, or the
+                # drone would keep flying the path (found by the cancellation test).
+                # asyncio.timeout passes it on (wait_for in older Python versions could
+                # swallow it).
                 async with asyncio.timeout(cfg.hover_timeout_s):
                     await drone.move_by_velocity_async(
                         v_north=vn, v_east=ve, v_down=-vup, duration=cfg.cmd_duration_s,

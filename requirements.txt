@@ -1,11 +1,10 @@
 # Client version specified by the Project AirSim v1.0.1 release notes (Blocks v1.0.1)
 projectairsim==1.0.2
 pydantic>=2,<3
-pytest>=8
-pyyaml>=6                  # SAR mission and scenario files (missions/sar/*.yaml)
+pyyaml>=6                  # SAR mission and scenario files (atal/configs/missions/)
 
 # LLM pilot agents
 # Pydantic AI (any model: Ollama / OpenAI-compatible via the openai extra, Gemini via google)
 pydantic-ai-slim[openai,google]>=2.62,<3
-google-genai               # also used directly by the native reference harness
+google-genai               # also used directly by legacy/llm_pilot
 logfire                    # optional tracing (observability.py), on when LOGFIRE_TOKEN is set

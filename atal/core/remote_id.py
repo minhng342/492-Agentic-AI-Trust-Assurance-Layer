@@ -26,9 +26,6 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from atal.core.observation import TrustAssessment, new_id
 
-NUMERIC_FIELDS = ("north_m", "east_m", "altitude_m", "ground_speed_mps", "track_deg",
-                  "vertical_speed_mps")
-
 
 class RemoteIdReport(BaseModel):
     model_config = ConfigDict(frozen=True)

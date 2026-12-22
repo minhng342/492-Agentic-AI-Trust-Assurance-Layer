@@ -46,19 +46,9 @@ atal mission --offline --runs 1 --planner llm --model scripted:stubborn \
     --mission bundled:missions/sar/mission_dev.yaml --scenario bundled:missions/sar/scenario_dev.yaml
 ```
 
-Models that need no server:
-
-| `--model` | What it does |
-|---|---|
-| `scripted:stubborn` | Asks for the last sector again, so the guard refuses it and the model is asked to retry |
-| `scripted:broken` | Never gives a valid answer, so every decision falls back to the fixed order |
-| `scripted` | Picks the nearest unsearched sector, like a sensible model |
-| `scripted:prior` | Picks the most likely unsearched sector when the mission has a prior, otherwise the nearest |
-| `test` | Pydantic AI's TestModel |
-
-Any other value is a real model, for example `ollama:qwen3.5:9b` (see
-[setup.md](setup.md#3-language-models-optional)). With a local reasoning model, add
-`--thinking off` to keep decisions fast.
+The model's first choice, A1, is accepted. On its second decision it asks for A1 again, so the
+guard refuses and the model is asked for another sector. The agent guide lists the other [scripted models](agent.md#models-that-need-no-server) and the
+[options for a real model](agent.md#choosing-and-switching-models).
 
 ### Comparing Phase 1 and Phase 2 fairly
 
@@ -140,15 +130,26 @@ atal compare runs/sar/REFERENCE runs/sar/BATCH
 atal archive runs/sar/BATCH --reference runs/sar/REFERENCE
 ```
 
-`summarize` follows each submitted action from its observation to the gate, the result and
-the feedback the planner got. A model choice the planner refused never becomes an action, so
-look for retries in the `llm_decision` events of the event log. `plot` redraws the SVG.
-`compare` pairs runs by victim position, and uses each reference run once. When several
+`summarize` prints the mission outcome with any failure reasons, the search, flight and
+landing results, and a timeline for each drone. The timeline shows planner decisions with
+their refusals, retries and fallbacks, and every submitted action from the gate to its
+result. It also shows each cleared sector, blocked sector or detection a teammate reported,
+with the verdict on it. Routine sector claims are only counted. Memory updates and prompts
+are only in the event log.
+
+The verdict comes from the `batch_summary.json` beside the log. It reads `UNCONFIRMED`, with
+the reason, if the log is incomplete or damaged, belongs to a different run, or does not match
+the batch's `manifest.json`, or if the manifest itself is damaged. One exception: a run that
+broke off keeps its recorded `FAIL` if its log still matches the manifest.
+
+`plot` redraws the SVG. `compare` pairs runs by victim position, and uses each reference run once. When several
 runs share a position, as in the fixed-victim scenarios, it pairs runs with the same seed and
 run index. A run with no unused match is counted as unpaired. `archive` packs batches into an
 evidence folder, by default `runs/evidence/`. Each command takes `--help`.
 
 ## Development commands
+
+Install the development extra first, as described in [setup.md](setup.md#1-install-the-package).
 
 | Command | What it does |
 |---|---|
