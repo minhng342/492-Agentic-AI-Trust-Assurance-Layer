@@ -254,7 +254,9 @@ which is a [known issue](known-issues.md#a-blocked-sector-is-skipped-at-every-al
   is not disarmed, and the run records `landing_not_cleared` and fails.
 - **The pads in a team run.** Before any descent, `clear_pads()` (`atal/runtime/landing.py`)
   makes sure the drone holds the pad zone or is outside it (`atal/flight/pad_zone.py`). The
-  zone is released only after a confirmed landing. A timeout never lets a drone in.
+  zone is released only after a confirmed landing. A timeout never lets a drone in. A drone
+  that cannot get the zone, and cannot be confirmed outside it, hovers instead of landing,
+  with or without managed airspace.
 - **Background tasks.** After the flight has ended, the `finally` in step 5 calls
   `stop_background()` (`atal/runtime/watchers.py`). It sets the `stop` event, waits for every
   background task, and records any that failed as `background_error`.

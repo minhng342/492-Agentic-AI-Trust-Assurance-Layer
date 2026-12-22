@@ -1,6 +1,9 @@
-"""descend_before_landing retries once on lost telemetry; the land timeout grows with height."""
+"""descend_before_landing retries once on lost telemetry; the land timeout grows with height;
+a drone never lands in a pad zone a teammate holds."""
 import asyncio
 from types import SimpleNamespace
+
+import pytest
 
 from atal.core.action import ActionType, CommandResult, CommandStatus
 from atal.core.telemetry import ValidationStatus
@@ -114,7 +117,8 @@ class _Pads:
 
 
 def _pad_ctx(xy):
-    snap = SimpleNamespace(position_ned_m=SimpleNamespace(x=xy[0], y=xy[1]))
+    snap = SimpleNamespace(position_ned_m=SimpleNamespace(x=xy[0], y=xy[1]),
+                           validation_status=ValidationStatus.VALID)
     return _ctx(snap=snap)
 
 
@@ -137,7 +141,13 @@ def test_a_dropout_outside_the_zone_while_a_teammate_holds_it_is_not_a_pad_zone_
 
 def test_a_wait_for_the_zone_that_times_out_is_a_pad_zone_timeout():
     ctx, pads, res = _pad_ctx((0.0, 11.0)), _Pads("Drone3", grant=False), {}
-    asyncio.run(clear_pads(ctx, pads, 3, _team_drone(), res))
+    drone = _team_drone()
+
+    async def leave():
+        ctx.adapter.get_snapshot("Drone2").position_ned_m.y = 20.0
+        return True
+    drone.sector_executor.leave_pad_zone = leave
+    assert asyncio.run(clear_pads(ctx, pads, 3, drone, res))
     assert res["contingency"] == "pad_zone_timeout" and pads.waits == 1
 
 
@@ -152,3 +162,124 @@ def test_getting_the_zone_is_no_contingency():
     ctx, pads, res = _pad_ctx((0.0, 11.0)), _Pads(None, grant=True), {}
     asyncio.run(clear_pads(ctx, pads, 3, _team_drone(), res))
     assert "contingency" not in res
+
+
+# ------------------------------------------------------------ an occupied pad zone
+def _fly_with_the_zone_held(at, leave, error=False, managed=False, valid=True,
+                            stalled=False, holder="Drone2"):
+    """Drone1's whole flight. Its search ends (or fails) at `at`, 10 m up, while `holder`
+    holds the pad zone. `leave` is what leaving the zone answers, or raises. From then on
+    readings are marked stale (valid=False) or raise (stalled=True)."""
+    from atal.flight.executor import ProjectAirSimExecutor
+    from atal.flight.pad_zone import PadZone
+    from atal.runtime.landing import fly_team_drone
+    from atal.simulation.airsim import SimStalled
+    from atal.simulation.kinematic_sim import KinematicSim
+    sim = KinematicSim({"Drone1": (0.0, 0.0)}, speedup=200)
+    zone, timing, real = PadZone((0.0, 0.0), 10.0), Timing(speedup=200.0), sim.get_snapshot
+    asked = []
+
+    async def search():
+        await (await sim.drone("Drone1").move_to_position_async(*at, -10.0, 5.0))
+        if stalled:
+            def no_snapshot(vid):
+                raise SimStalled("snapshot timeout")
+            sim.get_snapshot = no_snapshot
+        elif not valid:
+            sim.get_snapshot = lambda vid: real(vid).model_copy(
+                update={"validation_status": ValidationStatus.STALE})
+        if error:
+            raise RuntimeError("planner failed")
+        return SimpleNamespace(outcome="done", reason="", return_home="pad_zone_timeout")
+
+    async def leave_pad_zone():
+        if isinstance(leave, Exception):
+            raise leave
+        return leave
+
+    async def clear_landing(**_):
+        asked.append("landing")
+        return False
+
+    async def startup(vid):
+        return "granted"
+    airspace = SimpleNamespace(startup=startup, manager=SimpleNamespace(
+        reservations={}, now=0.0)) if managed else None
+    drone = SimpleNamespace(
+        vehicle_id="Drone1", launch_altitude_m=0.0, planner=SimpleNamespace(run=search),
+        sector_executor=SimpleNamespace(leave_pad_zone=leave_pad_zone),
+        coordinator=SimpleNamespace(),
+        cleanup=SimpleNamespace(pad_zone_wait_s=lambda: 0.01, start=lambda: 0.0,
+                                started_at=None, deadline=None),
+        recovery=SimpleNamespace(outcome=None, landing_wait=None, clear_landing=clear_landing,
+                                 landing_validity_left_s=lambda: None))
+    ctx = SimpleNamespace(adapter=sim, timing=timing, log=lambda s: None,
+                          recorder=_Recorder(), flight=ProjectAirSimExecutor(sim))
+    res = {}
+
+    async def go():
+        assert await zone.acquire(holder)
+        await fly_team_drone(ctx, zone, 2, drone, res, airspace=airspace)
+    asyncio.run(go())
+    assert zone.holder == holder or res["shutdown"].disarmed
+    return res, real("Drone1"), dict(ctx.recorder.events), asked
+
+
+@pytest.mark.parametrize("managed", [False, True])
+@pytest.mark.parametrize("error", [False, True])
+@pytest.mark.parametrize("leave", [False, RuntimeError("no way out")])
+def test_a_drone_stuck_in_an_occupied_pad_zone_does_not_land(leave, error, managed):
+    res, end, events, asked = _fly_with_the_zone_held((3.0, 0.0), leave, error, managed)
+    assert end.altitude_local_m == pytest.approx(10.0, abs=0.5)
+    assert res["shutdown"].landing_not_cleared and not res["shutdown"].disarmed
+    assert res["descend"] == "not_cleared" and not asked
+    assert "landing_not_cleared" in events and "contingency_landing" not in events
+
+
+def test_a_drone_without_a_valid_position_does_not_land_while_the_zone_is_held():
+    # really outside the zone, but nothing confirms it
+    res, end, _, _ = _fly_with_the_zone_held((30.0, 0.0), False, valid=False)
+    assert end.altitude_local_m == pytest.approx(10.0, abs=0.5)
+    assert res["shutdown"].landing_not_cleared and not res["shutdown"].disarmed
+
+
+@pytest.mark.parametrize("error", [False, True])
+def test_a_drone_outside_the_occupied_zone_still_lands_there(error):
+    res, end, events, _ = _fly_with_the_zone_held((30.0, 0.0), False, error)
+    assert res["shutdown"].disarmed and end.altitude_local_m == pytest.approx(0.0, abs=0.1)
+    assert events["contingency_landing"]["inside_zone"] is False
+
+
+@pytest.mark.parametrize("managed", [False, True])
+def test_a_refused_drone_still_hovers_when_readings_raise(managed):
+    res, end, events, asked = _fly_with_the_zone_held((3.0, 0.0), False, managed=managed,
+                                                      stalled=True)
+    report = res["shutdown"]
+    assert report.landing_not_cleared and not report.disarmed and not asked
+    assert "hover: ok" in report.steps and "shutdown" in events
+    assert res["descend"] == "not_cleared"
+    assert end.altitude_local_m == pytest.approx(10.0, abs=0.5)
+
+
+def test_a_drone_holding_the_zone_still_lands_when_readings_raise():
+    # allowed to land, so it does; without a reading it is never disarmed
+    res, _, events, _ = _fly_with_the_zone_held((3.0, 0.0), False, stalled=True,
+                                                holder="Drone1")
+    report = res["shutdown"]
+    assert "hover: ok" in report.steps and "land: ok" in report.steps
+    assert not report.disarmed and "shutdown" in events
+
+
+def test_no_drone_waits_for_the_pads_on_a_stalled_simulator():
+    # stale readings, and the watchdog has declared the simulator stalled
+    ctx, pads = _pad_ctx((0.0, 11.0)), _Pads("Drone3", grant=False)
+    ctx.adapter.get_snapshot("Drone2").validation_status = ValidationStatus.STALE
+    ctx.adapter.stalled = "sim clock stopped"
+    waits = []
+
+    async def acquire(vid, timeout_s):
+        waits.append(timeout_s)
+        return False
+    pads.acquire = acquire
+    assert not asyncio.run(clear_pads(ctx, pads, 3, _team_drone(), {}))
+    assert waits == [0.0]

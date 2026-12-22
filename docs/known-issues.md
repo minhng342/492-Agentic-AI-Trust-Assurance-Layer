@@ -48,13 +48,6 @@ Limitations that exist in the current code. Each one was checked against the cod
 - **Now:** In the November 2026 lab runs, drones climbed up to about 2 m above their layer in lane turns, and once 3.1 m. `--corner-slowdown` slows the drone before corners to prevent this. It is off by default.
 - **Possible fix:** Turn the option on by default after the remaining live checks.
 
-### A drone that leaves the pads descends without permission
-
-- **Impact:** A managed team run can fail with `unauthorised_motion`, and the drone descends through altitudes the transition manager has not cleared. Fix this before relying on obstacle experiments with managed airspace.
-- **Where:** `atal/flight/sector_sweep.py`, in `SectorExecutor.leave_pad_zone`
-- **Now:** After an obstacle recovery, a drone flies home at a higher transit level. If it then times out waiting for the landing pads, it flies out of the pad zone at its search altitude instead of staying at that level. The transition manager detects the descent, so the run fails. This happens occasionally in the test `test_an_obstacle_above_every_transit_level_ends_the_drone_lost_not_through_it`.
-- **Possible fix:** Leave the pad zone at the altitude the drone currently holds, and test it with a forced pad timeout.
-
 ### The full mission flies too low for CityEnviron
 
 - **Impact:** A live run of the full mission can hit buildings.

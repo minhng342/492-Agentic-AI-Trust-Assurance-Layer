@@ -182,6 +182,62 @@ def test_a_tall_obstacle_costs_the_team_one_incident_per_sector(tmp_path):
     assert {x["cause"] for x in sent} <= {"impact", "path_blocked"}
 
 
+def test_a_late_report_of_the_same_contact_is_not_a_new_incident(tmp_path, monkeypatch):
+    """A drone against a wall reports the contact again until it has stopped. Here every
+    repeat arrives late, once during the climb and once after it. It used to count as another
+    incident, so two walls cost a drone its three chances (a rare failure of the test above)."""
+    from atal.agents.search_loop import SearchLoop
+    from atal.flight.recovery import Recovery
+    real_hit, real_recover = SearchLoop.on_impact, Recovery.recover
+    loops, last, late = {}, {}, []
+
+    def on_impact(self, info):
+        loops[self.vehicle_id], last[self.vehicle_id] = self, info
+        return real_hit(self, info)
+
+    async def recover(self, cause):
+        loop, info = loops[self.vehicle_id], last[self.vehicle_id]
+        real_hit(loop, info)                                   # during the climb
+        result = await real_recover(self, cause)
+        asyncio.get_running_loop().call_soon(                  # once the loop flies on
+            lambda: late.append(real_hit(loop, info)))
+        return result
+    monkeypatch.setattr(SearchLoop, "on_impact", on_impact)
+    monkeypatch.setattr(Recovery, "recover", recover)
+    _, batch, s = run_swarm(tmp_path, "--obstacle", "wall:8,40,0,9,100")
+    log = read_run(batch / "run_00.jsonl")
+    assert late and not any(late)
+    for vid in s["runs"][0]["drones"]:
+        incidents, clear_at = 0, -1.0                          # sim s of the last climb's end
+        for e in log.events:
+            if e.get("vehicle_id") != vid:
+                continue
+            if e["kind"] == "recovery_transit":
+                clear_at = e["sim_time_ns"]
+            elif e["kind"] == "obstacle" and e["cause"] == "impact":
+                incidents += 1
+                new = [c for c in log.of_kind("collision") if c["vehicle_id"] == vid
+                       and clear_at <= c["collision"]["sim_time_ns"] <= e["sim_time_ns"]]
+                assert new, (vid, incidents)                   # a contact of its own
+
+
+def test_a_new_contact_after_a_recovery_is_a_new_incident():
+    from types import SimpleNamespace
+
+    from atal.agents.search_loop import SearchLoop
+    loop = SearchLoop.__new__(SearchLoop)
+    loop.phase, loop._impact, loop._incident_over_s = "search", None, None
+    loop.feed = SimpleNamespace(latest=lambda: SimpleNamespace(source_sim_time_ns=20_000_000_000))
+
+    def hit(at_s):
+        return loop.on_impact({"sim_time_ns": int(at_s * 1e9), "object_name": "wall"})
+    assert hit(18.0) and loop._impact
+    loop._incident_over()
+    assert loop._impact is None
+    assert not hit(19.0) and loop._impact is None              # reported late
+    assert hit(20.5) and loop._impact                          # it hit something again
+
+
 def test_ignoring_peer_reports_lets_a_teammate_enter(tmp_path):
     code, batch, s = run_swarm(tmp_path, "--obstacle", "wall:8,40,0,9,100",
                                peer_blocked_rule="ignore")
@@ -492,10 +548,161 @@ def test_leaving_the_zone_stays_inside_the_geofence():
     assert m.geofence_excursion_m(*xy) <= 0.5 and not zone.inside(xy)
 
 
+@pytest.mark.parametrize("start_alt, held", [
+    (10.0, 10.0),           # the search altitude
+    (24.0, 24.0),           # a transit level, after an obstacle recovery
+    (24.6, 24.0),           # drifted off it: back to the level, not a new one
+    (17.0, 17.0),           # stopped between levels
+])
+def test_a_drone_that_times_out_over_the_pads_leaves_them_on_its_level(start_alt, held):
+    """It used to leave at the search altitude, so a drone on a transit level descended
+    without a reservation."""
+    from types import SimpleNamespace
+
+    from atal.flight.pad_zone import PadZone
+    from atal.runtime.landing import clear_pads
+    m = _mission()
+    assert m.flight.altitude_m == 10.0
+    sim = KinematicSim({"Drone1": (0.0, 0.0)}, speedup=200)
+    zone = PadZone((0.0, 0.0), 10.0)
+    events, altitudes = [], []
+
+    async def go():
+        await _airborne_at(sim, "Drone1", 3.0, 0.0, alt=start_alt)
+        assert await zone.acquire("Drone2")
+        ex = SectorExecutor(sim, "Drone1", m, (0.0, 0.0), ProjectAirSimExecutor(sim),
+                            pad_zone=zone,
+                            follower_config=FollowerConfig(poll_interval_s=0.0005,
+                                                           hover_timeout_s=5.0))
+        ex.transit_altitudes = [24.0, 31.0]
+
+        def record(kind, **_):
+            events.append(kind)
+            altitudes.append(sim.get_snapshot("Drone1").altitude_local_m)
+        ex._emit = record
+        ctx = SimpleNamespace(adapter=sim, timing=SimpleNamespace(k=1.0),
+                              recorder=SimpleNamespace(record=record))
+        drone = SimpleNamespace(vehicle_id="Drone1", sector_executor=ex,
+                                cleanup=SimpleNamespace(pad_zone_wait_s=lambda: 0.001))
+        res = {}
+        await clear_pads(ctx, zone, 2, drone, res)
+        return res, sim.get_snapshot("Drone1")
+    res, end = asyncio.run(go())
+    assert res["contingency"] == "pad_zone_timeout" and zone.holder == "Drone2"
+    assert "pad_zone_exit" in events and "pad_zone_exit_failed" not in events
+    assert not zone.inside((end.position_ned_m.x, end.position_ned_m.y))
+    assert end.altitude_local_m == pytest.approx(held, abs=0.5)
+    assert all(abs(a - held) < 1.0 for a in altitudes)
+
+
+@pytest.mark.parametrize("status", ["stale", "invalid"])
+@pytest.mark.parametrize("bad_readings, leaves", [(1, True), (None, False)])
+def test_a_pad_exit_waits_for_a_valid_reading(status, bad_readings, leaves):
+    """A bad reading of 10 m, for a drone at 24 m, must not become the exit altitude. After
+    one the drone still leaves the pads; with nothing valid it stays where it is."""
+    from atal.core.telemetry import ValidationStatus
+    from atal.flight.pad_zone import PadZone
+    sim = KinematicSim({"Drone1": (0.0, 0.0)}, speedup=200)
+    zone = PadZone((0.0, 0.0), 10.0)
+
+    async def go():
+        await _airborne_at(sim, "Drone1", 3.0, 0.0, alt=24.0)
+        ex = SectorExecutor(sim, "Drone1", _mission(), (0.0, 0.0), ProjectAirSimExecutor(sim),
+                            pad_zone=zone,
+                            follower_config=FollowerConfig(poll_interval_s=0.0005,
+                                                           hover_timeout_s=5.0))
+        ex.transit_altitudes = [24.0, 31.0]
+        good = sim.get_snapshot("Drone1")
+        bad = good.model_copy(update={
+            "validation_status": ValidationStatus(status), "altitude_local_m": 10.0,
+            "position_ned_m": good.position_ned_m.model_copy(update={"z": -10.0})})
+        live, asked = ex._truth, []
+
+        def reading():
+            asked.append(1)
+            return bad if bad_readings is None or len(asked) <= bad_readings else live()
+        ex._truth = reading
+        return await ex.leave_pad_zone(), sim.get_snapshot("Drone1")
+    left, end = asyncio.run(go())
+    assert left is leaves
+    assert zone.inside((end.position_ned_m.x, end.position_ned_m.y)) is not leaves
+    assert end.altitude_local_m == pytest.approx(24.0, abs=0.5)
+
+
 def test_approach_point_from_the_centre_is_on_the_edge():
     from atal.flight.pad_zone import PadZone
     z = PadZone((1.0, 2.0), 10.0)
     assert not z.inside(z.approach_point((1.0, 2.0)))
+
+
+def test_a_stalled_simulator_ends_every_wait_for_the_pads():
+    from atal.flight.pad_zone import PadZone
+    zone, done = PadZone((0.0, 0.0), 10.0), []
+
+    async def wait(vid, timeout_s):
+        done.append((vid, await zone.acquire(vid, timeout_s=timeout_s)))
+
+    async def go():
+        assert await zone.acquire("Drone1")
+        waits = [asyncio.create_task(wait("Drone2", 600.0)),
+                 asyncio.create_task(wait("Drone3", None))]
+        await asyncio.sleep(0.02)
+        assert not done                                        # both really wait
+        zone.stop_waiting("sim clock stopped")
+        await asyncio.wait_for(asyncio.gather(*waits), 2.0)
+        assert not await asyncio.wait_for(zone.acquire("Drone2", timeout_s=600.0), 2.0)
+        assert zone.holder == "Drone1"                         # nobody was let in
+        zone.release("Drone1")
+        assert not zone._lock.locked()
+    asyncio.run(go())
+    assert sorted(done) == [("Drone2", False), ("Drone3", False)]
+
+
+@pytest.mark.parametrize("waiting_for", ["return_home", "landing"])
+def test_a_stall_ends_the_wait_and_the_drone_does_not_land(waiting_for):
+    """The two places a drone waits for the pads: at the zone's edge on the way home, and
+    before a landing. The configured wait is ten minutes."""
+    from types import SimpleNamespace
+
+    from atal.flight.pad_zone import PadZone
+    from atal.runtime.landing import clear_pads
+    sim, zone = KinematicSim({"Drone1": (0.0, 0.0)}, speedup=200), PadZone((0.0, 0.0), 10.0)
+
+    async def go():
+        await _airborne_at(sim, "Drone1", *((40.0, 0.0) if waiting_for == "return_home"
+                                            else (3.0, 0.0)))
+        assert await zone.acquire("Drone2")
+        ex = SectorExecutor(sim, "Drone1", _mission(), (0.0, 0.0), ProjectAirSimExecutor(sim),
+                            pad_zone=zone, pad_wait_s=600.0,
+                            follower_config=FollowerConfig(poll_interval_s=0.0005,
+                                                           hover_timeout_s=5.0))
+        ctx = SimpleNamespace(adapter=sim, timing=SimpleNamespace(k=1.0, poll=lambda s: 0.0005),
+                              recorder=SimpleNamespace(record=lambda *a, **k: None))
+        drone = SimpleNamespace(vehicle_id="Drone1", sector_executor=ex, cleanup=None)
+        task = asyncio.create_task(
+            ex.execute(ProposedAction(vehicle_id="Drone1", reason="t",
+                                      action_type=ActionType.RETURN_HOME))
+            if waiting_for == "return_home" else clear_pads(ctx, zone, 2, drone, {}))
+        async with asyncio.timeout(10):
+            while not zone._waiting:
+                await asyncio.sleep(0.005)
+        before = sim.get_snapshot("Drone1")
+
+        def no_snapshot(vid):
+            raise RuntimeError("sim clock stopped")
+        sim.get_snapshot, sim.stalled = no_snapshot, "sim clock stopped"
+        zone.stop_waiting(sim.stalled)
+        (out,) = await asyncio.wait_for(asyncio.gather(task, return_exceptions=True), 5.0)
+        del sim.get_snapshot
+        return out, before, sim.get_snapshot("Drone1")
+    out, before, after = asyncio.run(go())
+    if waiting_for == "return_home":
+        assert out.reason_code == "pad_zone_timeout"
+        assert not zone.inside((after.position_ned_m.x, after.position_ned_m.y))
+    else:
+        assert not out or isinstance(out, RuntimeError)        # either way it is refused
+    assert after.altitude_local_m == pytest.approx(before.altitude_local_m, abs=0.5)
+    assert zone.holder == "Drone2"
 
 
 def _zone_of(log):
@@ -544,3 +751,23 @@ def test_unconfirmed_landing_keeps_the_zone_held(tmp_path, monkeypatch):
     assert len(log.of_kind("pad_zone_enter")) == 1            # the first lander keeps it
     assert m["pad_zone_held_unconfirmed"] and len(m["contingency_landings"]) == 2
     assert code != 0
+
+
+@pytest.mark.parametrize("queued", [False, True])
+def test_stalled_pad_zone_never_grants_a_new_holder(queued):
+    from atal.flight.pad_zone import PadZone
+
+    async def go():
+        zone = PadZone((0.0, 0.0), 10.0)
+        if queued:
+            assert await zone.acquire("Drone1")
+            task = asyncio.create_task(zone.acquire("Drone2"))
+            await asyncio.sleep(0)
+            assert zone._waiting
+            zone.release("Drone1")  # waiter is ready but has not resumed yet
+        zone.stop_waiting("clock stopped")
+        granted = await task if queued else await zone.acquire("Drone2")
+        assert not granted
+        assert zone.holder is None and not zone._lock.locked()
+
+    asyncio.run(go())

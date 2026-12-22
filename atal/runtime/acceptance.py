@@ -56,7 +56,7 @@ def team_run_failures(m: dict, full_sweep: bool,
                 and not injected:
             why.append(f"{vid}: search ended by {d.get('ended_by')}")
         if d.get("landing_not_cleared"):
-            why.append(f"{vid}: unresolved_airborne (no landing reservation; not landed, "
+            why.append(f"{vid}: unresolved_airborne (not cleared to land; not landed, "
                        f"not disarmed)")
         if d.get("return_home") != "home_reached" and not injected:
             why.append(f"{vid}: return home {d.get('return_home')}")

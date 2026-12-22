@@ -56,6 +56,7 @@ from types import SimpleNamespace as _Leg
 
 from atal.core.action import ActionType, CommandResult, CommandStatus, ProposedAction
 from atal.core.mission import Mission
+from atal.core.telemetry import ValidationStatus
 from atal.flight.path_follower import (
     FollowerConfig,
     FollowMode,
@@ -66,6 +67,8 @@ from atal.flight.path_follower import (
 from atal.search.sweep_lanes import sweep_path
 
 PAD_EDGE_MARGIN_M = 2.0     # wait this far outside the pad zone (the follower stops ~0.1 m short)
+LEVEL_TOLERANCE_M = 1.0     # this close to a flight level counts as being on it
+PAD_EXIT_READINGS = 10      # polls (0.1 s apart) for a valid position before a pad exit
 TRAFFIC = "traffic_pause"
 
 
@@ -222,7 +225,7 @@ class SectorExecutor:
                        request_id=action.request_id)
         elif t == ActionType.MOVE_TO_POSITION:
             allowed = [self.mission.flight.altitude_m, *self.transit_altitudes]
-            if all(abs(action.altitude_m - a) > 1.0 for a in allowed):
+            if all(abs(action.altitude_m - a) > LEVEL_TOLERANCE_M for a in allowed):
                 return result(CommandStatus.REFUSED, "not_applicable",
                               f"moves fly at the mission altitude "
                               f"{self.mission.flight.altitude_m:g} m only (or a transit "
@@ -300,11 +303,16 @@ class SectorExecutor:
             allowed=lambda p: self.mission.geofence_excursion_m(*p) <= 0.0)
 
     async def leave_pad_zone(self) -> bool:
-        """Fly straight out to the pad zone's edge on this drone's layer (the runner, when a
-        drone must land without holding the zone). True once outside it."""
-        z, snap = self.pad_zone, self._truth()
-        if z is None or snap is None:
-            return z is None
+        """Fly straight out to the pad zone's edge on the level the drone is on (the runner,
+        when a drone must land without holding the zone). True once outside it.
+        Only a valid reading sets the level and the way out. If none arrives, the drone
+        does not move."""
+        z = self.pad_zone
+        if z is None:
+            return True
+        snap = await self._valid_truth()
+        if snap is None:
+            return False
         here = (snap.position_ned_m.x, snap.position_ned_m.y)
         if not z.inside(here):
             return True
@@ -312,9 +320,27 @@ class SectorExecutor:
         if edge is None:
             return False
         self._emit("pad_zone_exit", position=here, edge=edge)
-        r = await self._fly([here, edge], self.mission.flight.altitude_m,
+        r = await self._fly([here, edge], self._level_at(snap.altitude_local_m),
                             _Leg(request_id=None))
         return r is None
+
+    async def _valid_truth(self):
+        """The next valid reading. One stale reading must not strand the drone over the pads,
+        so it polls for a moment. None if no valid reading arrives."""
+        for i in range(PAD_EXIT_READINGS):
+            if i:
+                await (self._sleep or asyncio.sleep)(self.follower_config.poll_interval_s)
+            snap = self._truth()
+            if snap is not None and snap.validation_status == ValidationStatus.VALID:
+                return snap
+        return None
+
+    def _level_at(self, altitude_m: float) -> float:
+        """The search altitude or transit level the drone is on, so small drift is corrected.
+        Between levels, its current altitude."""
+        level = min((self.mission.flight.altitude_m, *self.transit_altitudes),
+                    key=lambda a: abs(a - altitude_m))
+        return level if abs(level - altitude_m) <= LEVEL_TOLERANCE_M else altitude_m
 
     async def _fly(self, waypoints, alt, action):
         """One leg (the return home's approach to the pad zone). None when it got there,
